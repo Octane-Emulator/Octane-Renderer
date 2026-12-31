@@ -69,6 +69,47 @@ describe('AvatarStructure', () =>
         expect(structure.getItemIds()).toEqual([ '7' ]);
     });
 
+    describe('a dance with an effect on', () =>
+    {
+        // As in the HabboAvatarActions.json of a hotel: effect 1 stands still, effect 5 has a rule of its own.
+        const structureThatPrevents = (...prevents: string[]) => structureWith(HabboAvatarPartSets.partSets, {
+            actions: [
+                { id: 'Default', state: 'std', precedence: 1000, main: true, isDefault: true, geometryType: 'vertical', activePartSet: 'figure', assetPartDefinition: 'std' },
+                { id: 'Dance', state: 'dance', precedence: 230, animation: true, geometryType: 'vertical', activePartSet: 'figure', assetPartDefinition: 'std' },
+                { id: 'AvatarEffect', state: 'fx', precedence: 220, animation: true, geometryType: 'vertical', assetPartDefinition: 'std', prevents, types: [ { id: '1', animated: false }, { id: '5', animated: false, prevents: [ 'dance' ] } ] }
+            ]
+        });
+
+        const dancingWith = (structure: AvatarStructure, effect: string) =>
+        {
+            const avatar = avatarOf(structure);
+
+            avatar.initActionAppends();
+            avatar.appendAction('dance', '1');
+            avatar.appendAction('fx', effect);
+            avatar.endActionAppends();
+
+            return avatar;
+        };
+
+        it('is kept from being shown by the actions of the hotel, for all effects or for one', () =>
+        {
+            const none = structureThatPrevents('dance', 'laugh');
+            const most = structureThatPrevents('laugh');
+
+            expect(none.isActionPrevented('fx', '1', 'dance')).toBe(true);
+            expect(most.isActionPrevented('fx', '1', 'dance')).toBe(false);
+            expect(most.isActionPrevented('fx', '5', 'dance')).toBe(true);
+            expect(most.isActionPrevented('nothing', '5', 'dance')).toBe(false);
+        });
+
+        it('goes on moving when the effect itself stands still', () =>
+        {
+            expect(dancingWith(structureThatPrevents(), '1').isAnimating()).toBe(true);
+            expect(dancingWith(structureThatPrevents('dance'), '1').isAnimating()).toBe(false);
+        });
+    });
+
     it('leaves out an active hand item the part sets do not define', () =>
     {
         const figure = new AvatarFigureContainer('hd-180-1');

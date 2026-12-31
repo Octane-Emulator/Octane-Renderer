@@ -368,6 +368,11 @@ export class AvatarRenderManager implements IAvatarRenderManager
         return !!(partSet && ((partSet.gender.toUpperCase() === 'U') || (partSet.gender.toUpperCase() === gender.toUpperCase())));
     }
 
+    public isActionPrevented(state: string, parameter: string, prevented: string): boolean
+    {
+        return this._structure.isActionPrevented(state, parameter, prevented);
+    }
+
     public getFigureStringWithFigureIds(figure: string, gender: string, setIds: number[]): string
     {
         const container = new FigureDataContainer();

@@ -16,6 +16,11 @@ export interface IAvatarRenderManager
     downloadAvatarFigure(container: IAvatarFigureContainer, listener: IAvatarImageListener): void;
     getFigureClubLevel(container: IAvatarFigureContainer, gender: string, searchParts?: string[]): number;
     isValidFigureSetForGender(setId: number, gender: string): boolean;
+    /**
+     * Whether the avatar actions of the hotel (HabboAvatarActions.json) keep one action from being shown during another,
+     * e.g. ('fx', '4', 'dance'): no dance while effect 4 is on.
+     */
+    isActionPrevented(state: string, parameter: string, prevented: string): boolean;
     getFigureStringWithFigureIds(figure: string, gender: string, figureIds: number[]): string;
     getMandatoryAvatarPartSetIds(gender: string, clubLevel: number): string[];
     getAssetByName(name: string): IGraphicAsset | null;
