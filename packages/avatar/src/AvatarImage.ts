@@ -1318,7 +1318,8 @@ export class AvatarImage implements IAvatarImage, IAvatarEffectListener, IAvatar
 
                 if(action.definition.isAnimation)
                 {
-                    this._isAnimating = action.definition.isAnimated(action.actionParameter);
+                    // One that stands still, such as a spotlight, does not stop another, such as a dance.
+                    if(action.definition.isAnimated(action.actionParameter)) this._isAnimating = true;
 
                     const animation = this.structure.getAnimation(`${action.definition.state}.${action.actionParameter}`);
 

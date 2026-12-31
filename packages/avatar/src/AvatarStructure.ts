@@ -192,6 +192,13 @@ export class AvatarStructure
         return this.actionManager.sortActions(actions);
     }
 
+    public isActionPrevented(state: string, parameter: string, prevented: string): boolean
+    {
+        const definition = this.getActionDefinitionWithState(state);
+
+        return !!definition && definition.getPrevents(parameter).includes(prevented);
+    }
+
     public maxFrames(actions: IActiveActionData[] | null): number
     {
         let maxFrameCount = 0;
