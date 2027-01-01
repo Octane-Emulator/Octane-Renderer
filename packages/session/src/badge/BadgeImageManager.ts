@@ -269,6 +269,10 @@ export class BadgeImageManager
             // A part image is still downloading; its arrival runs the queue again, so this is no attempt.
             if(this._badgePartLoadsInFlight > 0) continue;
 
+            // Nor is waiting for the hotel's part list, which runs the queue as well: a login slower than the attempts take
+            // left badges with a part the last session did not know without an image.
+            if(!this._partsFromServer) continue;
+
             const attempts = ((this._groupBadgesQueue.get(badgeCode) ?? 0) + 1);
 
             if(attempts >= BadgeImageManager.MAX_GROUP_BADGE_ATTEMPTS)
@@ -292,21 +296,8 @@ export class BadgeImageManager
     private loadGroupBadge(badgeCode: string): boolean
     {
         const groupBadge = new GroupBadge(badgeCode);
-        const partMatches = [...badgeCode.matchAll(/[bst][0-9]{4,6}/g)];
 
-        for(const partMatch of partMatches)
-        {
-            const partCode = partMatch[0];
-            const shortMethod = (partCode.length === 6);
-            const partType = partCode[0];
-            const parsedPartId = parseInt(partCode.slice(1, shortMethod ? 3 : 4));
-            const partId = ((partType === GroupBadgePart.SYMBOL_ALT) ? (parsedPartId + 100) : parsedPartId);
-            const partColor = parseInt(partCode.slice(shortMethod ? 3 : 4, shortMethod ? 5 : 6));
-            const partPosition = partCode.length < 6 ? 0 : parseInt(partCode.slice(shortMethod ? 5 : 6, shortMethod ? 6 : 7)); // sometimes position is ommitted
-            const part = new GroupBadgePart(partType, partId, partColor, partPosition);
-
-            groupBadge.parts.push(part);
-        }
+        groupBadge.parts.push(...GroupBadgePart.fromCode(badgeCode));
 
         if(!this.renderGroupBadge(groupBadge)) return false;
 

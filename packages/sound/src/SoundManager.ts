@@ -6,6 +6,7 @@ import { AdvancedMap, OctaneLogger } from '@octane/utils';
 import { isPreviewRoomEvent } from './PreviewRoomEvent';
 import { MusicController } from './music/MusicController';
 import { ROOM_OBJECT_SOUND_REPEAT_MS, clampPlaybackRate, getRoomObjectSoundUrl } from './RoomObjectSounds';
+import { setAudioVolume } from './AudioVolume';
 import { SoundboardChannel } from './SoundboardChannel';
 import { WiredSamplePlayer, getWiredSampleUrl } from './wired/WiredSamplePlayer';
 
@@ -130,15 +131,11 @@ export class SoundManager implements ISoundManager
             case OctaneSettingsEvent.SETTINGS_UPDATED: {
                 const castedEvent = (event as OctaneSettingsEvent);
 
-                const nextSystem = (castedEvent.volumeSystem / 100);
-                const nextFurni = (castedEvent.volumeFurni / 100);
-                const nextTrax = (castedEvent.volumeTrax / 100);
-                const nextSoundboard = Number.isFinite(castedEvent.volumeSoundboard)
-                    ? (castedEvent.volumeSoundboard / 100)
-                    : this._volumeSoundboard;
-                const nextWired = Number.isFinite(castedEvent.volumeWired)
-                    ? (castedEvent.volumeWired / 100)
-                    : this._volumeWired;
+                const nextSystem = this.volumeOf(castedEvent.volumeSystem, this._volumeSystem);
+                const nextFurni = this.volumeOf(castedEvent.volumeFurni, this._volumeFurni);
+                const nextTrax = this.volumeOf(castedEvent.volumeTrax, this._volumeTrax);
+                const nextSoundboard = this.volumeOf(castedEvent.volumeSoundboard, this._volumeSoundboard);
+                const nextWired = this.volumeOf(castedEvent.volumeWired, this._volumeWired);
 
                 const volumeSystemUpdated = nextSystem !== this._volumeSystem;
                 const volumeFurniUpdated = nextFurni !== this._volumeFurni;
@@ -214,9 +211,15 @@ export class SoundManager implements ISoundManager
         return traxUrl.replace('%sample%', sampleId.toString());
     }
 
+    /** A setting of 0-100 as 0-1. An audio element throws on anything else, and then plays nothing at all. */
+    private volumeOf(percent: number, fallback: number): number
+    {
+        return Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : fallback;
+    }
+
     private playSample(sample: HTMLAudioElement, volume: number): void
     {
-        sample.volume = volume;
+        setAudioVolume(sample, volume);
         sample.currentTime = 0;
 
         try
@@ -241,7 +244,11 @@ export class SoundManager implements ISoundManager
         {
             const sampleUrl = GetConfiguration().getValue<string>('sounds.url');
 
+            if(!sampleUrl || !code) return;
+
             sample = new Audio(sampleUrl.replace('%sample%', code));
+            // An element that failed to load never plays again: kept, one bad moment silenced the sound until a reload.
+            sample.onerror = () => this._internalSamples.remove(code);
             this._internalSamples.add(code, sample);
         }
 
@@ -255,6 +262,8 @@ export class SoundManager implements ISoundManager
         if(!template)
         {
             const sampleUrl = GetConfiguration().getValue<string>('external.samples.url');
+
+            if(!sampleUrl) return;
 
             template = new Audio(sampleUrl.replace('%sample%', code.toString()));
             this._furniSamples.add(code, template);
@@ -302,6 +311,7 @@ export class SoundManager implements ISoundManager
         if(!sample)
         {
             sample = new Audio(url);
+            sample.onerror = () => this._roomObjectSounds.delete(soundId);
             this._roomObjectSounds.set(soundId, sample);
         }
 
@@ -360,7 +370,7 @@ export class SoundManager implements ISoundManager
     {
         this._furniPlaying.forEach((sample: HTMLAudioElement) =>
         {
-            sample.volume = volume;
+            setAudioVolume(sample, volume);
         });
     }
 

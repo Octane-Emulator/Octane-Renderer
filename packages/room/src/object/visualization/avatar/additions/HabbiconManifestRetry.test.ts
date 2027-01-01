@@ -3,7 +3,7 @@ import { HabbiconAssetManager } from './HabbiconAssetManager';
 
 type Internals = {
     getBaseUrl: () => string;
-    loadImage: (url: string) => Promise<HTMLImageElement>;
+    loadImage: (url: string) => Promise<HTMLImageElement | null>;
 };
 
 const manifest = { habbicons: [ { id: 7, name: 'duck', width: 40, height: 40 } ], collectionIcons: [] as unknown[] };

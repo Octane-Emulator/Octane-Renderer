@@ -162,6 +162,9 @@ export class MusicController implements IMusicController
 
     public stopPreview(): void
     {
+        // A song of the room that took over is not the preview's to stop: the room stayed silent until its next song.
+        if(!this._previewing) return;
+
         this._musicPlayer?.stop(true);
     }
 
@@ -334,12 +337,9 @@ export class MusicController implements IMusicController
                 const songInfoEntry: SongDataEntry = new SongDataEntry(song.id, song.length, song.name, song.creator, song.data);
                 this._availableSongs.set(song.id, songInfoEntry);
 
-                const topRequestPriotityIndex: number = this.getTopRequestPriority();
-                const songId: number = this.getSongIdRequestedAtPriority(topRequestPriotityIndex);
-                if(song.id === songId)
-                {
-                    this.playSongObject(topRequestPriotityIndex, songId);
-                }
+                const priority = this.getWaitingPriority(song.id);
+
+                if(priority >= 0) this.playSongObject(priority, song.id);
                 else if(areSamplesRequested) this.preloadSamples(songInfoEntry);
                 GetEventDispatcher().dispatchEvent(new SongInfoReceivedEvent(SongInfoReceivedEvent.SIR_TRAX_SONG_INFO_RECEIVED, song.id));
                 // Re-announce the inventory as each missing name lands, not only once all have: one that never arrives must not hold back the rest.
@@ -529,12 +529,17 @@ export class MusicController implements IMusicController
         }
         if(startPos >= (songData.length / 1000))
         {
+            // Over before it began: its request would stay the highest one and hold up every other song.
+            this.resetSongStartRequest(priority);
+
             return false;
         }
         if(startPos <= MusicController.SKIP_POSITION_SET)
         {
             startPos = 0;
         }
+
+        const hasPreview = this._previewing;
 
         this._previewing = false;
         this._priorityPlaying = priority;
@@ -545,6 +550,9 @@ export class MusicController implements IMusicController
             this.notifySongPlaying(songData);
         }
         this._musicPlayer?.preloadAndPlay(songData.songData, songData.id, startPos, playLength, { fadeInSeconds, fadeOutSeconds, keepPace: (priority === MusicPriorities.PRIORITY_ROOM_PLAYLIST) }).catch(error => OctaneLogger.error('failed to play song ' + songData.id, error));
+        // The player drops the preview without a word, and the trax editor would go on showing that it plays.
+        if(hasPreview) GetEventDispatcher().dispatchEvent(new SoundManagerEvent(SoundManagerEvent.TRAX_SONG_COMPLETE, -1));
+
         if(priority > MusicPriorities.PRIORITY_ROOM_PLAYLIST)
         {
             GetEventDispatcher().dispatchEvent(new NowPlayingEvent(NowPlayingEvent.NPE_USER_PLAY_SONG, priority, songData.id, -1));
@@ -597,6 +605,20 @@ export class MusicController implements IMusicController
         for(let priority = this._songRequestsPerPriority.length - 1; priority >= 0; priority--)
         {
             if(this._songRequestsPerPriority[priority]) return priority;
+        }
+
+        return -1;
+    }
+
+    /**
+     * The priority this song waits at and may play at now, or -1. Not only the highest one: a preview of a song the
+     * server never answers for would keep the song of the room from starting.
+     */
+    private getWaitingPriority(songId: number): number
+    {
+        for(let priority = this.getTopRequestPriority(); priority >= Math.max(0, this._priorityPlaying); priority--)
+        {
+            if(this.getSongIdRequestedAtPriority(priority) === songId) return priority;
         }
 
         return -1;

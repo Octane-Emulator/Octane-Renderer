@@ -42,7 +42,7 @@ const UNLOCK_EVENTS = [ 'pointerdown', 'touchend', 'click', 'keydown' ];
 /**
  * Web Audio output: one context and one master gain for every sample, so a volume change or a stop reaches all of
  * them at once. Notes of a song pass a second gain first, which carries its fades. The context is created on the first load; a browser that starts it suspended is resumed on the next
- * user gesture, or by unlock().
+ * user gesture, or by unlock(); so is one put to sleep later (a phone call, the screen locked).
  */
 export class WebAudioMusicAudio implements MusicAudio
 {
@@ -139,7 +139,10 @@ export class WebAudioMusicAudio implements MusicAudio
         this._songLevel = this._context.createGain();
         this._songLevel.connect(this._master);
 
-        if(this._context.state !== 'running') for(const type of UNLOCK_EVENTS) document.addEventListener(type, this.onUserGesture, true);
+        // Adding a listener that is already there changes nothing.
+        this._context.onstatechange = () => (this.unlocked ? this.removeUnlockListeners() : this.addUnlockListeners());
+
+        if(this._context.state !== 'running') this.addUnlockListeners();
 
         return this._context;
     }
@@ -147,6 +150,11 @@ export class WebAudioMusicAudio implements MusicAudio
     private onUserGesture(): void
     {
         this.unlock().catch(error => OctaneLogger.error(error));
+    }
+
+    private addUnlockListeners(): void
+    {
+        for(const type of UNLOCK_EVENTS) document.addEventListener(type, this.onUserGesture, true);
     }
 
     private removeUnlockListeners(): void

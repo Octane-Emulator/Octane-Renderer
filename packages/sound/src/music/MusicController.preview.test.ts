@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
+const { dispatched } = vi.hoisted(() => ({ dispatched: [] as { type: string; id?: number }[] }));
+
 vi.mock('@octane/communication', async importOriginal => ({
     ...(await importOriginal<typeof import('@octane/communication')>()),
     GetCommunication: () => ({ connection: { send: vi.fn() } })
@@ -7,7 +9,7 @@ vi.mock('@octane/communication', async importOriginal => ({
 vi.mock('@octane/configuration', () => ({ GetConfiguration: () => ({ getValue: () => undefined }) }));
 vi.mock('@octane/events', async importOriginal => ({
     ...(await importOriginal<typeof import('@octane/events')>()),
-    GetEventDispatcher: () => ({ dispatchEvent: vi.fn(), addEventListener: vi.fn(), removeEventListener: vi.fn() })
+    GetEventDispatcher: () => ({ dispatchEvent: (event: { type: string; id?: number }) => dispatched.push(event), addEventListener: vi.fn(), removeEventListener: vi.fn() })
 }));
 vi.mock('../GetSoundManager', () => ({ GetSoundManager: () => ({ traxVolume: 1 }) }));
 vi.mock('./JukeboxPlaylistController', () => ({ JukeboxPlaylistController: class
@@ -16,6 +18,7 @@ vi.mock('./JukeboxPlaylistController', () => ({ JukeboxPlaylistController: class
     public dispose = vi.fn();
 } }));
 
+import { SoundManagerEvent } from '@octane/events';
 import { SongDataEntry } from '../common';
 import { MusicController } from './MusicController';
 import { MusicPriorities } from './MusicPriorities';
@@ -89,6 +92,53 @@ describe('MusicController with a trax editor preview', () =>
 
         controller.playSong(2, MusicPriorities.PRIORITY_ROOM_PLAYLIST);
         expect(played.at(-1)).toBe(2);
+    });
+
+    it('tells the editor that its preview is over then, and leaves the song of the room alone when it stops', async () =>
+    {
+        const { controller, player } = setup();
+
+        await controller.previewTraxData('preview');
+        dispatched.length = 0;
+        controller.playSong(2, MusicPriorities.PRIORITY_ROOM_PLAYLIST);
+
+        expect(dispatched).toContainEqual(expect.objectContaining({ type: SoundManagerEvent.TRAX_SONG_COMPLETE, id: -1 }));
+
+        controller.stopPreview();
+        expect(player.current).toBe(2);
+    });
+});
+
+describe('MusicController with a song that cannot play', () =>
+{
+    const songInfo = (id: number) => ({ getParser: () => ({ songs: [ { id, length: 60_000, name: 'late', creator: 'someone', data: 'data' } ] }) });
+    const receive = (controller: MusicController, id: number) => (controller as unknown as { onTraxSongInfoMessageEvent(event: object): void }).onTraxSongInfoMessageEvent(songInfo(id));
+
+    it('does not let a preview that starts past the end of its song hold up the room', () =>
+    {
+        const { controller, internals, played } = setup();
+
+        internals._availableSongs.set(3, new SongDataEntry(3, 10_000, 'short', 'someone', 'data'));
+        controller.playSong(3, MusicPriorities.PRIORITY_PURCHASE_PREVIEW, 15, 40);
+        expect(played).toEqual([]);
+        expect(internals.getTopRequestPriority()).toBe(-1);
+
+        controller.playSong(9, MusicPriorities.PRIORITY_ROOM_PLAYLIST);
+        receive(controller, 9);
+        expect(played).toEqual([ 9 ]);
+    });
+
+    it('starts the song of the room while a preview waits for a song that never comes', () =>
+    {
+        const { controller, played } = setup();
+
+        controller.playSong(8, MusicPriorities.PRIORITY_SONG_PLAY);
+        controller.playSong(9, MusicPriorities.PRIORITY_ROOM_PLAYLIST);
+        receive(controller, 9);
+        expect(played).toEqual([ 9 ]);
+
+        receive(controller, 8);
+        expect(played.at(-1)).toBe(8);
     });
 });
 
