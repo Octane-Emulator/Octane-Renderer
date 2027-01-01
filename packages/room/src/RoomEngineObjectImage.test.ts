@@ -190,3 +190,28 @@ describe('RoomEngine room object image', () =>
         expect(render('chair', '1', {}, { noVisualization: true })).toMatchSnapshot('no visualization');
     });
 });
+
+describe('RoomEngine wall item image', () =>
+{
+    it('draws the poster the extra data names', () =>
+    {
+        const engine = Object.create(RoomEngine.prototype) as RoomEngine;
+        const image = vi.fn((): null => null);
+        const thumbnail = vi.fn((): null => null);
+
+        Object.assign(engine, {
+            _roomContentLoader: {
+                getFurnitureWallNameForTypeId: (_typeId: number, extra: string | null = null) => ('poster' + (extra ?? '')),
+                getFurnitureWallColorIndex: () => 0
+            },
+            getGenericRoomObjectImage: image,
+            getGenericRoomObjectThumbnail: thumbnail
+        });
+
+        engine.getFurnitureWallImage(4001, direction, 64, null, 0, '55');
+        engine.getFurnitureWallIcon(4001, { imageReady: vi.fn(), imageFailed: vi.fn() }, '55');
+
+        expect(image.mock.calls[0]).toEqual(expect.arrayContaining([ 'poster55', '55' ]));
+        expect(thumbnail.mock.calls[0]).toEqual(expect.arrayContaining([ 'poster55', '55' ]));
+    });
+});

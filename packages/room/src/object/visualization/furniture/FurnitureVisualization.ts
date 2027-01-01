@@ -307,7 +307,7 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
 
         const layers = super.sprites || [];
         const sources = layers.filter((sprite, layerId) => layerId !== this._shadowLayerIndex);
-        const alpha = 255 * Math.max(0, Math.min(1, (this._alphaMultiplier ?? 1) * (this._lookThrough ? 0.2 : 1)));
+        const alpha = (255 * this.visibility);
 
         return this._wiredHighlightSilhouette.update(sources, filters, alpha);
     }
@@ -708,6 +708,12 @@ export class FurnitureVisualization extends RoomObjectSpriteVisualization
 
         // A changed highlight redraws the layers, like a changed alpha does.
         if(this._wiredHighlight.update(isNaN(highlightType) ? 0 : highlightType, highlightStrength, isNaN(highlightColor) ? 0xFFFFFF : highlightColor)) this._alphaChanged = true;
+    }
+
+    /** How visible the furni is now, from 0 (hidden) to 1: its alpha, wired opacity, hiding controls and looking through it. */
+    protected get visibility(): number
+    {
+        return Math.max(0, Math.min(1, (this._alphaMultiplier ?? 1) * (this._lookThrough ? 0.2 : 1)));
     }
 
     protected updateSprites(scale: number, update: boolean, animation: number): void

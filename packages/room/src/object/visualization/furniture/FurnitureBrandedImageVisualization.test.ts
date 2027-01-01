@@ -85,3 +85,29 @@ describe('FurnitureBBVisualization offsets', () =>
         expect(bb.getLayerZOffset(64, 2, 0)).toBe(0);
     });
 });
+
+describe('FurnitureBrandedImageVisualization image visibility', () =>
+{
+    it('hides and fades the image with its furni', () =>
+    {
+        vi.spyOn(FurnitureVisualization.prototype as unknown as { updateSprite: () => void }, 'updateSprite').mockReturnValue(undefined);
+
+        const visualization = Object.create(FurnitureBrandedImageVisualization.prototype);
+        const sprite = { alpha: 255, scale: 1 };
+
+        Object.assign(visualization, { _imageScale: 100, _imageAlpha: 50, getLayerTag: () => 'branded_image', getSprite: () => sprite });
+
+        const alphaOf = (alphaMultiplier: number, lookThrough: boolean = false) =>
+        {
+            Object.assign(visualization, { _alphaMultiplier: alphaMultiplier, _lookThrough: lookThrough });
+            visualization.updateSprite(64, 1);
+
+            return sprite.alpha;
+        };
+
+        expect(alphaOf(1)).toBe(128);
+        expect(alphaOf(0.5)).toBe(64);
+        expect(alphaOf(0)).toBe(0);
+        expect(alphaOf(1, true)).toBe(26);
+    });
+});

@@ -339,10 +339,12 @@ export class RoomPlane implements IRoomPlane
                     }
                 }
 
-                if(!plane && planeType === RoomPlane.TYPE_LANDSCAPE)
+                // A floor or wall type the hotel's room file does not have also gets the default, as in getDrawingVisualization;
+                // it used to be drawn plain white.
+                if(!plane)
                 {
                     const roomCollection2 = GetAssetManager().getCollection('room');
-                    const defaultPlaneData = roomCollection2?.data?.roomVisualization?.landscapeData;
+                    const defaultPlaneData = roomCollection2?.data?.roomVisualization?.[dataType];
                     plane = defaultPlaneData?.planes?.find(p => (p.id === 'default'));
                     if(plane)
                     {
@@ -2207,6 +2209,10 @@ export class RoomPlane implements IRoomPlane
     private updateMask(container: Container | null, geometry: IRoomGeometry): boolean
     {
         if(container?.children?.length) container.removeChildren();
+
+        // With its last mask gone the plane is up to date as well. The flag stayed set here, so a wall whose last window
+        // was picked up drew itself again on every frame.
+        if(!this._bitmapMasks.length && !this._rectangleMasks.length) this._maskChanged = false;
 
         if(!container || !geometry || !this._useMask || (!this._bitmapMasks.length && !this._rectangleMasks.length) || !this._maskManager) return false;
 

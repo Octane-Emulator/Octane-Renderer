@@ -50,7 +50,7 @@ export class WiredFurniMoveStyleParser implements IMessageParser
         {
             const itemId = wrapper.readInt();
 
-            if(itemId <= 0) return false;
+            if(itemId < 0) return false;
 
             itemIds.push(itemId);
         }
@@ -72,6 +72,14 @@ export class WiredFurniMoveStyleParser implements IMessageParser
         if(this.hasBytes(wrapper, WiredFurniMoveStyleParser.ITEM_BYTES))
         {
             this._kind = (wrapper.readInt() === WiredFurniMoveStyleParser.KIND_UNIT) ? WiredFurniMoveStyleParser.KIND_UNIT : WiredFurniMoveStyleParser.KIND_FURNI;
+        }
+
+        // 0 names the first unit of a room, and no furni.
+        if((this._kind === WiredFurniMoveStyleParser.KIND_FURNI) && itemIds.includes(0))
+        {
+            this.flush();
+
+            return false;
         }
 
         return true;

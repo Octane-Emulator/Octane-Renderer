@@ -292,9 +292,9 @@ export class FurnitureBrandedImageVisualization extends FurnitureVisualization
         {
             sprite.scale = Math.max(0.1, (this._imageScale || 100) / 100);
             // `alpha` is authored 0-100 (percent); RoomObjectSprite.alpha is 0-255.
-            // 100 (or unset) = fully opaque.
+            // 100 (or unset) = fully opaque. A hidden or faded furni hides or fades its image as well.
             const alphaPercent = Math.max(0, Math.min(100, this._imageAlpha ?? 100));
-            sprite.alpha = Math.round((alphaPercent / 100) * 255);
+            sprite.alpha = Math.round((alphaPercent / 100) * 255 * this.visibility);
         }
         else
         {

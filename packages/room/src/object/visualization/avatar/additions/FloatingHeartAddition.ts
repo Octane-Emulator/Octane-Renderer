@@ -88,10 +88,12 @@ export class FloatingHeartAddition extends ExpressionAddition
             sprite.alpha = 0;
 
             const delta = this._delta;
+            const state = this._state;
 
             this.animate(sprite);
 
-            this._delta = delta;
+            // A step that just ended starts the next one at 0; putting the old value back there skipped the heart's float.
+            if(this._state === state) this._delta = delta;
         }
     }
 

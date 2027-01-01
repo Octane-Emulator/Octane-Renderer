@@ -118,4 +118,25 @@ describe('WiredFurniMoveStyleParser', () =>
         expect(unknownParser.overshoot).toBe(3);
         expect(unknownParser.kind).toBe(WiredFurniMoveStyleParser.KIND_FURNI);
     });
+
+    it('names the first unit of the room, whose index is 0, but no furni 0', () =>
+    {
+        const packet = (kind: number) =>
+        {
+            const writer = new BinaryWriter();
+
+            [ 2, 0, 3, WiredFurniMoveStyleParser.STYLE_JUMP, 200, 0, kind ].forEach(value =>
+            {
+                writer.writeInt(value);
+            });
+
+            return wrapper(writer);
+        };
+        const parser = new WiredFurniMoveStyleParser();
+
+        expect(parser.parse(packet(WiredFurniMoveStyleParser.KIND_UNIT))).toBe(true);
+        expect(parser.itemIds).toEqual([ 0, 3 ]);
+        expect(parser.parse(packet(WiredFurniMoveStyleParser.KIND_FURNI))).toBe(false);
+        expect(parser.itemIds).toEqual([]);
+    });
 });

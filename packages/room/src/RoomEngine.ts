@@ -3954,7 +3954,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
     public getFurnitureWallImage(typeId: number, direction: IVector3D, scale: number, listener: IGetImageListener | null, bgColor: number = 0, extras: string | null = null, state: number = -1, frameCount: number = -1): IImageResult | null
     {
-        const type = this._roomContentLoader.getFurnitureWallNameForTypeId(typeId);
+        const type = this._roomContentLoader.getFurnitureWallNameForTypeId(typeId, extras);
         const color = this._roomContentLoader.getFurnitureWallColorIndex(typeId).toString();
 
         if((scale === 1) && listener)

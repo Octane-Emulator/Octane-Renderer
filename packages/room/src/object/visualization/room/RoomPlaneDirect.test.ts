@@ -23,7 +23,7 @@ const roomVisualization = {
         textures: [ { id: 'floor_tex', bitmaps: [ { assetName: 'floor_tile' } ] } ]
     },
     wallData: {
-        planes: [ { id: '101', visualizations: [ { size: 64, allLayers: [ { materialId: 'floor_mat', color: 0xFFFFFF } ] } ] } ],
+        planes: [ { id: '101', visualizations: [ { size: 64, allLayers: [ { materialId: 'floor_mat', color: 0xFFFFFF } ] } ] }, { id: 'default', visualizations: [ { size: 64, allLayers: [ { materialId: 'floor_mat', color: 0xABCDEF } ] } ] } ],
         materials: [ { id: 'floor_mat', matrices: [ { columns: [ { width: 64, cells: [ { textureId: 'floor_tex' } ] } ] } ] } ],
         textures: [ { id: 'floor_tex', bitmaps: [ { assetName: 'floor_tile' } ] } ]
     }
@@ -90,6 +90,40 @@ describe('RoomPlane direct drawing (room.planes.direct)', () =>
         expect(plane.planeTexture).not.toBeNull();
         expect(plane.drawData).toBeNull();
         expect(plane.patchRects).toEqual([]);
+    });
+
+    it.each([ false, true ])('rests again once its last window is gone (direct: %s)', direct =>
+    {
+        RoomPlane.DIRECT_DRAW = direct;
+
+        const plane = new RoomPlane(new Vector3d(), new Vector3d(), new Vector3d(4, 0, 0), new Vector3d(0, 0, -3), RoomPlane.TYPE_WALL, true, [], 1);
+        const view = geometry();
+
+        plane.id = '101';
+        plane.maskManager = new PlaneMaskManager();
+        plane.addBitmapMask('window', 1, 1);
+
+        expect(plane.update(view, 0, true)).toBe(true);
+        expect(plane.update(view, 10)).toBe(false);
+
+        plane.resetBitmapMasks();
+
+        expect(plane.update(view, 20)).toBe(true);
+        // It drew itself again on every frame from here on.
+        expect(plane.update(view, 30)).toBe(false);
+    });
+
+    it('draws a wall type the room file does not have with the default wall', () =>
+    {
+        RoomPlane.DIRECT_DRAW = true;
+
+        const plane = wall();
+
+        plane.id = 'not in the file';
+        plane.update(geometry(), 0, true);
+
+        expect(plane.drawData?.tileTexture).toBe(tileTexture.value);
+        expect(plane.drawData?.tileTint).toBe(0xABCDEF);
     });
 
     it('draws a floor from its tile without a plane texture', () =>

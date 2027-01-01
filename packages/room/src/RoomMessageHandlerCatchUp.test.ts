@@ -159,3 +159,31 @@ describe('RoomMessageHandler after a reconnect that kept the room open', () =>
         expect(engine.removeRoomObjectFloor).not.toHaveBeenCalled();
     });
 });
+
+describe('RoomMessageHandler and the first person in the room, whose index is 0', () =>
+{
+    it('takes them away when they left during the disconnect', () =>
+    {
+        const { engine, reauthenticate, units, wall, end } = fixture();
+
+        reauthenticate(true, 5);
+        units(1, 2, 3);
+        wall(21, 22);
+        engine.getRoomObjects = (_roomId, category) => ((category === UNIT) ? [ 0, 1, 2, 3, -1 ] : []).map(id => ({ id, model: { getValue: () => null, setValue: vi.fn() } }));
+        end();
+
+        expect(engine.removeRoomObjectUser.mock.calls.map(call => call[1])).toEqual([ 0 ]);
+    });
+
+    it('anchors a furni that moves along with them', () =>
+    {
+        const { engine, handler } = fixture();
+        const avatar = {};
+        const anchorOf = (movement: object) => (handler as unknown as { getWiredFurniAnchorObject: (movement: object) => unknown }).getWiredFurniAnchorObject(movement);
+
+        Object.assign(engine, { getRoomObjectUser: (_roomId: number, id: number) => ((id === 0) ? avatar : null), getRoomObjectFloor: (): null => null });
+
+        expect(anchorOf({ anchorType: 1, anchorId: 0 })).toBe(avatar);
+        expect(anchorOf({ anchorType: 0, anchorId: 0 })).toBeNull();
+    });
+});

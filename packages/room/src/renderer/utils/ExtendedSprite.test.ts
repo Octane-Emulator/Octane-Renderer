@@ -170,6 +170,40 @@ describe('ExtendedSprite hit maps', () =>
         source.destroy();
     });
 
+    it('is not hit in the border a packed sprite was trimmed of', () =>
+    {
+        const source = new TextureSource({ width: 8, height: 4 });
+        const texture = new Texture({ source, frame: new Rectangle(4, 0, 2, 4), orig: new Rectangle(0, 0, 6, 4), trim: new Rectangle(2, 0, 2, 4) });
+        const sprite = new ExtendedSprite({ texture });
+
+        // The whole sheet is filled: what lies next to this sprite in it belongs to other sprites.
+        source.hitMap = new Uint8ClampedArray(8 * 4 * 4).fill(255);
+
+        expect(sprite.containsPoint(new Point(3, 1))).toBe(true);
+        expect(sprite.containsPoint(new Point(0, 1))).toBe(false);
+        expect(sprite.containsPoint(new Point(5, 1))).toBe(false);
+
+        sprite.destroy();
+        source.destroy();
+    });
+
+    it('finds the pixel in a sheet with more pixels than units', () =>
+    {
+        const source = new TextureSource({ width: 4, height: 4, resolution: 2 });
+        const sprite = new ExtendedSprite({ texture: new Texture({ source }) });
+        const pixels = new Uint8ClampedArray(8 * 8 * 4);
+
+        // Unit (1, 1) is pixel (2, 2).
+        pixels[((2 + (2 * 8)) * 4) + 3] = 255;
+        source.hitMap = pixels;
+
+        expect(sprite.containsPoint(new Point(1, 1))).toBe(true);
+        expect(sprite.containsPoint(new Point(2, 1))).toBe(false);
+
+        sprite.destroy();
+        source.destroy();
+    });
+
     it('reads only the rectangle of an avatar atlas cell and hit tests inside it', () =>
     {
         const { renderer, adaptor, drawFramebuffer, state } = makeGlRenderer(false);

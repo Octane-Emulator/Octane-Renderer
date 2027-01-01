@@ -578,9 +578,12 @@ export class RoomPreviewer
             {
                 let backgroundSprite = this._backgroundSprite;
 
-                if(!backgroundSprite)
+                // Kept, so a resize reaches it; a new canvas gets its own.
+                if(!backgroundSprite || (backgroundSprite.parent !== displayObject))
                 {
-                    backgroundSprite = new Sprite(Texture.WHITE);
+                    if(backgroundSprite && !backgroundSprite.destroyed) backgroundSprite.destroy();
+
+                    backgroundSprite = this._backgroundSprite = new Sprite(Texture.WHITE);
 
                     displayObject.addChildAt(backgroundSprite, 0);
                 }
