@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const pixi = vi.hoisted(() => ({
     initOptions: [] as unknown[],
     failInit: false,
+    failDetect: 0,
     destroyed: 0,
     autoDetect: [] as unknown[]
 }));
@@ -33,6 +34,8 @@ vi.mock('pixi.js', async importOriginal => ({
     {
         pixi.autoDetect.push(options);
 
+        if(pixi.failDetect-- > 0) throw new Error('does not start');
+
         return fakeRenderer();
     }
 }));
@@ -43,6 +46,7 @@ beforeEach(() =>
 {
     pixi.initOptions = [];
     pixi.failInit = false;
+    pixi.failDetect = 0;
     pixi.destroyed = 0;
     pixi.autoDetect = [];
 });
@@ -73,5 +77,26 @@ describe('PrepareRenderer', () =>
 
         expect(pixi.initOptions).toHaveLength(0);
         expect(pixi.autoDetect).toHaveLength(1);
+    });
+
+    it('tries the other kinds when the preferred one is there and does not start', async () =>
+    {
+        pixi.failDetect = 1;
+
+        await PrepareRenderer({ preference: 'webgpu', width: 10 });
+
+        pixi.failInit = true;
+        pixi.failDetect = 1;
+
+        await PrepareRenderer({ preference: 'webgl', width: 10 });
+
+        expect(pixi.autoDetect.map(options => (options as { preference: unknown }).preference)).toEqual([ 'webgpu', [ 'webgl', 'canvas' ], 'webgl', [ 'webgpu', 'canvas' ] ]);
+    });
+
+    it('says so when nothing starts', async () =>
+    {
+        pixi.failDetect = 2;
+
+        await expect(PrepareRenderer({ preference: 'webgpu', width: 10 })).rejects.toThrow('does not start');
     });
 });

@@ -1413,6 +1413,11 @@ import {
     NameChangeOfferEvent,
     BuyNameChangeComposer,
     NameChangeBoughtEvent,
+    GetReservedNamesComposer,
+    ReleaseReservedNameComposer,
+    ReservedNamesEvent,
+    PlayPicnicShowComposer,
+    PicnicShowEvent,
     MakePrivateMarketplaceOfferComposer,
     PrivateMarketplaceOfferResultEvent,
     GetPrivateMarketplaceOffersComposer,
@@ -2118,6 +2123,8 @@ export class OctaneMessages implements IMessageConfiguration
         this._events.set(IncomingHeader.FURNI_ROOM_PICKED_UP, FurniRoomPickedUpEvent);
         this._events.set(IncomingHeader.NAME_CHANGE_OFFER, NameChangeOfferEvent);
         this._events.set(IncomingHeader.NAME_CHANGE_BOUGHT, NameChangeBoughtEvent);
+        this._events.set(IncomingHeader.RESERVED_NAMES, ReservedNamesEvent);
+        this._events.set(IncomingHeader.PICNIC_SHOW, PicnicShowEvent);
         this._events.set(IncomingHeader.PRIVATE_MARKETPLACE_OFFER_RESULT, PrivateMarketplaceOfferResultEvent);
         this._events.set(IncomingHeader.PRIVATE_MARKETPLACE_OFFERS, PrivateMarketplaceOffersEvent);
         this._events.set(IncomingHeader.LIVECAM_STATUS, LivecamStatusEvent);
@@ -2962,6 +2969,9 @@ export class OctaneMessages implements IMessageConfiguration
         this._composers.set(OutgoingHeader.PICK_UP_FURNI_FROM_ROOM, PickUpFurniFromRoomComposer);
         this._composers.set(OutgoingHeader.GET_NAME_CHANGE_OFFER, GetNameChangeOfferComposer);
         this._composers.set(OutgoingHeader.BUY_NAME_CHANGE, BuyNameChangeComposer);
+        this._composers.set(OutgoingHeader.GET_RESERVED_NAMES, GetReservedNamesComposer);
+        this._composers.set(OutgoingHeader.RELEASE_RESERVED_NAME, ReleaseReservedNameComposer);
+        this._composers.set(OutgoingHeader.PLAY_PICNIC_SHOW, PlayPicnicShowComposer);
         this._composers.set(OutgoingHeader.MAKE_PRIVATE_MARKETPLACE_OFFER, MakePrivateMarketplaceOfferComposer);
         this._composers.set(OutgoingHeader.GET_PRIVATE_MARKETPLACE_OFFERS, GetPrivateMarketplaceOffersComposer);
         this._composers.set(OutgoingHeader.WIRED_USER_SELECTED, WiredUserSelectedComposer);

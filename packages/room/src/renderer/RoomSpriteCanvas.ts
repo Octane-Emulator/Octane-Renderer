@@ -1364,8 +1364,19 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         this._eventCache.clear();
     }
 
-    public getDisplayAsTexture(): Texture | null
+    /**
+     * The whole room unflipped at scale 1, or with `viewOnly` the part on screen. A sprite `isShown` refuses is left
+     * out, but the picture stays as big as with it (AIR's capture hides those after measuring).
+     */
+    public getDisplayAsTexture(isShown: ((object: IRoomObject | null, sprite: IRoomObjectSprite) => boolean) | null = null, viewOnly: boolean = false): Texture | null
     {
+        if(viewOnly)
+        {
+            const master = this._master;
+
+            return (master ? this.withSpritesHidden(isShown, () => TextureUtils.createAndWriteRenderTexture(this._width, this._height, master)) : null);
+        }
+
         this._noSpriteVisibilityChecking = true;
 
         const currentScale = this._scale;
@@ -1385,7 +1396,9 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
 
         const display = this.display;
         const bounds = display.getBounds();
-        const texture = TextureUtils.createAndWriteRenderTexture(display.width, display.height, display, new Matrix(1, 0, 0, 1, -(bounds.x), -(bounds.y)));
+        const { width, height } = display;
+        const matrix = new Matrix(1, 0, 0, 1, -(bounds.x), -(bounds.y));
+        const texture = this.withSpritesHidden(isShown, () => TextureUtils.createAndWriteRenderTexture(width, height, display, matrix));
 
         this.setDisplayMask(this._mask);
 
@@ -1397,6 +1410,37 @@ export class RoomSpriteCanvas implements IRoomRenderingCanvas
         this._screenOffsetY = currentOffsetY;
 
         return texture;
+    }
+
+    private withSpritesHidden<T>(isShown: ((object: IRoomObject | null, sprite: IRoomObjectSprite) => boolean) | null, draw: () => T): T
+    {
+        const hidden: ExtendedSprite[] = [];
+
+        try
+        {
+            if(isShown)
+            {
+                // The display's children are drawn in the order of the sortable sprites.
+                for(let index = 0; index < this._activeSpriteCount; index++)
+                {
+                    const sortable = this._sortableSprites[index];
+                    const sprite = this.getExtendedSprite(index);
+
+                    if(!sortable?.sprite || !sprite?.visible) continue;
+
+                    if(isShown(this._container.getRoomObject(Number(sortable.name)), sortable.sprite)) continue;
+
+                    sprite.visible = false;
+                    hidden.push(sprite);
+                }
+            }
+
+            return draw();
+        }
+        finally
+        {
+            for(const sprite of hidden) sprite.visible = true;
+        }
     }
 
     private doMagic(): void

@@ -1811,6 +1811,11 @@ export class AvatarVisualization extends RoomObjectSpriteVisualization implement
         return offsetY;
     }
 
+    public isShadowSprite(sprite: IRoomObjectSprite): boolean
+    {
+        return (!!sprite && (sprite === this.getSprite(AvatarVisualization.SHADOW_LAYER_ID)));
+    }
+
     private updateShadow(scale: number): void
     {
         this._shadow = null;

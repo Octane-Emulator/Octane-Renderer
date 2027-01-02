@@ -1,5 +1,5 @@
 import { Container, Point, PointData, Rectangle, RenderTexture, Texture } from 'pixi.js';
-import { IRoomGeometry, IRoomManager, IRoomObject, IRoomObjectController, IRoomObjectLight, IRoomRenderingCanvas } from '../../room';
+import { IRoomCaptureOptions, IRoomGeometry, IRoomManager, IRoomObject, IRoomObjectController, IRoomObjectLight, IRoomRenderingCanvas } from '../../room';
 import { IVector3D } from '../../utils';
 import { IPetCustomPart } from '../session';
 import { ICinematicCameraPermissions } from './ICinematicCameraPermissions';
@@ -97,7 +97,7 @@ export interface IRoomEngine
     dispatchMouseEvent(canvasId: number, x: number, y: number, type: string, altKey: boolean, ctrlKey: boolean, shiftKey: boolean, buttonDown: boolean): void;
     /** The floor and wall furni of the active room drawn under a canvas point, front-most first. */
     getFurnitureAt(canvasId: number, x: number, y: number, includeUnits?: boolean): { object: IRoomObject; category: number }[];
-    createTextureFromRoom(roomId: number, canvasId?: number, bounds?: Rectangle | null): Texture | null;
+    createTextureFromRoom(roomId: number, canvasId?: number, bounds?: Rectangle | null, options?: IRoomCaptureOptions | null): Texture | null;
     // Direct planes (room.planes.direct): on or off for every open room at once; WebGL2 only, else it stays off.
     setPlaneRenderMode(direct: boolean): void;
     readonly planesDrawnDirect: boolean;

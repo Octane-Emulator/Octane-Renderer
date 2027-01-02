@@ -1,12 +1,13 @@
 import { ISoundboardPlayOptions } from '@octane/api';
 import { OctaneLogger } from '@octane/utils';
 import { setAudioVolume } from './AudioVolume';
+import { SoundElement, createSound } from './ShortSound';
 
-type AudioFactory = (url: string) => HTMLAudioElement;
+type AudioFactory = (url: string) => SoundElement;
 
 interface SoundboardVoice
 {
-    audio: HTMLAudioElement;
+    audio: SoundElement;
     group: string;
     gain: number;
     /** Cut off by another pad, a stop or leaving the room: the browser reports that as a failed play. */
@@ -20,7 +21,7 @@ export class SoundboardChannel
     private _voices: SoundboardVoice[] = [];
     private readonly _maxVoices: number;
 
-    constructor(private readonly _createAudio: AudioFactory = url => new Audio(url), maxVoices: number = SoundboardChannel.DEFAULT_VOICES)
+    constructor(private readonly _createAudio: AudioFactory = createSound, maxVoices: number = SoundboardChannel.DEFAULT_VOICES)
     {
         this._maxVoices = Math.max(1, Math.floor(maxVoices));
     }
@@ -92,7 +93,7 @@ export class SoundboardChannel
         this.disposeAudio(voice.audio);
     }
 
-    private disposeAudio(audio: HTMLAudioElement): void
+    private disposeAudio(audio: SoundElement): void
     {
         audio.onended = null;
         audio.onerror = null;

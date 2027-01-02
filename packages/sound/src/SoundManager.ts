@@ -7,6 +7,7 @@ import { isPreviewRoomEvent } from './PreviewRoomEvent';
 import { MusicController } from './music/MusicController';
 import { ROOM_OBJECT_SOUND_REPEAT_MS, clampPlaybackRate, getRoomObjectSoundUrl } from './RoomObjectSounds';
 import { setAudioVolume } from './AudioVolume';
+import { SoundElement, createSound, listenForSoundGestures, stopListeningForSoundGestures } from './ShortSound';
 import { SoundboardChannel } from './SoundboardChannel';
 import { WiredSamplePlayer, getWiredSampleUrl } from './wired/WiredSamplePlayer';
 
@@ -19,12 +20,11 @@ export class SoundManager implements ISoundManager
     private _volumeWired: number = 1;
     private _volumesSnapshot: Readonly<ISoundVolumesSnapshot> | null = null;
 
-    private _internalSamples: IAdvancedMap<string, HTMLAudioElement> = new AdvancedMap();
-    private _furniSamples: IAdvancedMap<number, HTMLAudioElement> = new AdvancedMap();
-    // One playing instance per furni, cloned from the sample cached per code: a single element per code was shared by
-    // every furni playing it, so removing one stopped the others and its handlers pointed at the last furni only.
-    private _furniPlaying: Map<number, HTMLAudioElement> = new Map();
-    private _roomObjectSounds: Map<string, HTMLAudioElement> = new Map();
+    private _internalSamples: IAdvancedMap<string, SoundElement> = new AdvancedMap();
+    // One playing instance per furni: a single element per code was shared by every furni playing it, so removing
+    // one stopped the others and its handlers pointed at the last furni only.
+    private _furniPlaying: Map<number, SoundElement> = new Map();
+    private _roomObjectSounds: Map<string, SoundElement> = new Map();
     private _roomObjectSoundPlayedAt: Map<string, number> = new Map();
 
     private _musicController: IMusicController = new MusicController();
@@ -39,6 +39,7 @@ export class SoundManager implements ISoundManager
         // A second init registered every listener again and lost the first set, which could no longer be removed.
         if(this._eventCallback) return;
 
+        listenForSoundGestures();
         this._musicController.init();
 
         // Store callback for cleanup
@@ -58,6 +59,8 @@ export class SoundManager implements ISoundManager
 
     public dispose(): void
     {
+        stopListeningForSoundGestures();
+
         if(this._eventCallback)
         {
             GetEventDispatcher().removeEventListener(RoomEngineSamplePlaybackEvent.PLAY_SAMPLE, this._eventCallback);
@@ -89,7 +92,6 @@ export class SoundManager implements ISoundManager
         // Clear all samples. reset() keeps the maps usable: dispose() dropped their storage, and the first sound after
         // a later init threw.
         this._internalSamples.reset();
-        this._furniSamples.reset();
         for(const sample of this._roomObjectSounds.values()) sample.pause();
         this._roomObjectSounds.clear();
         this._roomObjectSoundPlayedAt.clear();
@@ -217,7 +219,7 @@ export class SoundManager implements ISoundManager
         return Number.isFinite(percent) ? Math.max(0, Math.min(1, percent / 100)) : fallback;
     }
 
-    private playSample(sample: HTMLAudioElement, volume: number): void
+    private playSample(sample: SoundElement, volume: number): void
     {
         setAudioVolume(sample, volume);
         sample.currentTime = 0;
@@ -246,7 +248,7 @@ export class SoundManager implements ISoundManager
 
             if(!sampleUrl || !code) return;
 
-            sample = new Audio(sampleUrl.replace('%sample%', code));
+            sample = createSound(sampleUrl.replace('%sample%', code));
             // An element that failed to load never plays again: kept, one bad moment silenced the sound until a reload.
             sample.onerror = () => this._internalSamples.remove(code);
             this._internalSamples.add(code, sample);
@@ -257,21 +259,13 @@ export class SoundManager implements ISoundManager
 
     private playFurniSample(objectId: number, code: number, pitch: number): void
     {
-        let template = this._furniSamples.getValue(code);
+        const sampleUrl = GetConfiguration().getValue<string>('external.samples.url');
 
-        if(!template)
-        {
-            const sampleUrl = GetConfiguration().getValue<string>('external.samples.url');
-
-            if(!sampleUrl) return;
-
-            template = new Audio(sampleUrl.replace('%sample%', code.toString()));
-            this._furniSamples.add(code, template);
-        }
+        if(!sampleUrl) return;
 
         this.stopFurniSample(objectId);
 
-        const sample = (typeof template.cloneNode === 'function') ? (template.cloneNode() as HTMLAudioElement) : new Audio(template.src);
+        const sample = createSound(sampleUrl.replace('%sample%', code.toString()));
         const rate = clampPlaybackRate(pitch);
 
         // The pitch the furni asked for, which was never applied.
@@ -310,7 +304,7 @@ export class SoundManager implements ISoundManager
 
         if(!sample)
         {
-            sample = new Audio(url);
+            sample = createSound(url);
             sample.onerror = () => this._roomObjectSounds.delete(soundId);
             this._roomObjectSounds.set(soundId, sample);
         }
@@ -329,7 +323,7 @@ export class SoundManager implements ISoundManager
 
         if(!url) return;
 
-        const sample = new Audio(url);
+        const sample = createSound(url);
 
         const rate = clampPlaybackRate(pitch);
 
@@ -368,7 +362,7 @@ export class SoundManager implements ISoundManager
 
     private updateFurniSamplesVolume(volume: number): void
     {
-        this._furniPlaying.forEach((sample: HTMLAudioElement) =>
+        this._furniPlaying.forEach((sample: SoundElement) =>
         {
             setAudioVolume(sample, volume);
         });

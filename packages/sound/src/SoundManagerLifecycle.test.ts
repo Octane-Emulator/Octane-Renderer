@@ -19,7 +19,6 @@ describe('SoundManager lifecycle', () =>
     it('empties the sample maps without making them unusable', () =>
     {
         expect(source).toContain('this._internalSamples.reset();');
-        expect(source).toContain('this._furniSamples.reset();');
 
         const map = new AdvancedMap<string, number>();
         map.add('a', 1);

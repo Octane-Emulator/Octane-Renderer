@@ -1,4 +1,30 @@
 import { Color, ColorSource, Filter, FilterSystem, GlProgram, RenderSurface, Texture } from 'pixi.js';
+import { filterGpuProgram } from './FilterGpuProgram';
+
+/** The fragment of the GLSL below, for WebGPU. */
+const FRAGMENT_WGSL = `
+struct ChooserUniforms {
+    uLineColor:vec3<f32>,
+    uColor:vec3<f32>,
+    uTime:f32,
+};
+
+@group(1) @binding(0) var<uniform> chooserUniforms: ChooserUniforms;
+
+@fragment
+fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    let currentColor = textureSample(uTexture, uSampler, uv);
+    let fadeFactor = 0.75 + 0.25 * sin(chooserUniforms.uTime * 3.0);
+
+    if(currentColor.a <= 0.0) { return vec4<f32>(0.0); }
+
+    if(all(currentColor.rgb == vec3<f32>(0.0))) {
+        return vec4<f32>(chooserUniforms.uLineColor * currentColor.a * fadeFactor, currentColor.a);
+    }
+
+    return vec4<f32>(chooserUniforms.uColor * currentColor.a * fadeFactor, currentColor.a * 0.35);
+}
+`;
 
 export class ChooserSelectionFilter extends Filter
 {
@@ -68,7 +94,7 @@ export class ChooserSelectionFilter extends Filter
         });
 
         super({
-            gpuProgram: undefined,
+            gpuProgram: filterGpuProgram('chooser-selection-filter', FRAGMENT_WGSL),
             glProgram,
             resources: {
                 chooserUniforms: {

@@ -1,4 +1,17 @@
 import { Filter, FilterSystem, GlProgram, RenderSurface, Texture } from 'pixi.js';
+import { filterGpuProgram } from './FilterGpuProgram';
+
+/** The fragment of the GLSL below, for WebGPU. */
+const FRAGMENT_WGSL = `
+@fragment
+fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    let c = textureSample(uTexture, uSampler, uv);
+
+    if(all(c.rgb == vec3<f32>(0.0))) { return vec4<f32>(0.0); }
+
+    return c;
+}
+`;
 
 export interface PlaneMaskFilterOptions
 {
@@ -67,7 +80,7 @@ export class PlaneMaskFilter extends Filter
         // empty ShaderOverrides it creates at load (createIdFromString shares one hash across groups),
         // so an empty group could pick up another group's sync function and throw when bound.
         super({
-            gpuProgram: undefined,
+            gpuProgram: filterGpuProgram('plane-mask-filter', FRAGMENT_WGSL),
             glProgram,
             resources: {},
         });
