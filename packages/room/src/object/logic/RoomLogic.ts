@@ -137,10 +137,11 @@ export class RoomLogic extends RoomObjectLogicBase
 
             color = (((r << 16) + (g << 8)) + b);
             newColor = (this._originalLight + ((this._targetLight - this._originalLight) * progress));
-
-            this._color = color;
-            this._light = newColor;
         }
+
+        // Also at the end: the next change starts from the colour the room has, not from the last step before it.
+        this._color = color;
+        this._light = newColor;
 
         let hsl = ColorConverter.rgbToHSL(color);
 

@@ -109,4 +109,18 @@ describe('MusicPlayer preloadAndPlay', () =>
 
         expect(vi.getTimerCount()).toBe(0);
     });
+
+    it('plays the rest of a song when one of its samples is missing', async () =>
+    {
+        const player = createPlayer();
+        const request = player.preloadAndPlay('1:5,4;6,4:', 1);
+
+        loads[0].fail();
+        loads[1].load();
+        await request;
+
+        expect(player['_currentSongId']).toBe(1);
+        expect(player['_notes'].some(note => note.sampleId === 6)).toBe(true);
+        expect(vi.getTimerCount()).toBe(1);
+    });
 });

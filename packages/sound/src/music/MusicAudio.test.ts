@@ -18,6 +18,7 @@ class FakeContext
     public static last: FakeContext;
 
     public state = 'suspended';
+    public onstatechange: (() => void) | null = null;
     public currentTime = 0;
     public destination = {};
     public sources: FakeSource[] = [];
@@ -179,5 +180,31 @@ describe('WebAudioMusicAudio', () =>
         expect(context.songLevel.gain.setValueAtTime).toHaveBeenLastCalledWith(0.4, 10);
         expect(context.songLevel.gain.linearRampToValueAtTime).toHaveBeenCalledWith(0, 12);
         expect(context.gain.gain.setValueAtTime).not.toHaveBeenCalled();
+    });
+
+    it('wakes up again on a gesture after the phone put it to sleep', async () =>
+    {
+        const listening = new Map<string, () => void>();
+
+        vi.stubGlobal('document', {
+            addEventListener: (type: string, listener: () => void) => listening.set(type, listener),
+            removeEventListener: (type: string) => listening.delete(type)
+        });
+
+        const audio = new WebAudioMusicAudio(fetchOk);
+
+        await audio.load('a.mp3');
+        await audio.unlock();
+        expect(listening.size).toBe(0);
+
+        const context = FakeContext.last;
+
+        context.state = 'interrupted';
+        context.onstatechange?.();
+        expect(listening.has('touchend')).toBe(true);
+
+        listening.get('touchend')?.();
+        await Promise.resolve();
+        expect(audio.unlocked).toBe(true);
     });
 });

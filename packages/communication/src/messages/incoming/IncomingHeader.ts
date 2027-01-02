@@ -815,4 +815,8 @@ export class IncomingHeader
     public static LIVECAM_STATUS = 10325;
     /** CUSTOM (Polaris): a photo purchase that did not go through. */
     public static CAMERA_PURCHASE_FAILED = 10327;
+    /** CUSTOM (Polaris): the names the user had before that are kept for them. */
+    public static RESERVED_NAMES = 10329;
+    /** CUSTOM (Polaris): the New Year's picnic show plays in the room, or ends. */
+    public static PICNIC_SHOW = 10331;
 }

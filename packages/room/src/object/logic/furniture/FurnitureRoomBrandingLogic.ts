@@ -81,15 +81,10 @@ export class FurnitureRoomBrandingLogic extends FurnitureLogic
 
         const clickUrl = objectData.getValue(FurnitureRoomBrandingLogic.CLICKURL_KEY);
 
-        if(clickUrl)
-        {
-            const existingUrl = this.object.model.getValue<string>(RoomObjectVariable.FURNITURE_BRANDING_URL);
+        const existingClickUrl = this.object.model.getValue<string>(RoomObjectVariable.FURNITURE_BRANDING_URL);
 
-            if(!existingUrl || existingUrl !== clickUrl)
-            {
-                if(this.object.model) this.object.model.setValue(RoomObjectVariable.FURNITURE_BRANDING_URL, clickUrl);
-            }
-        }
+        // An emptied link is taken away too.
+        if((existingClickUrl || '') !== (clickUrl || '')) this.object.model.setValue(RoomObjectVariable.FURNITURE_BRANDING_URL, (clickUrl || ''));
 
         const offsetX = parseInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETX_KEY));
         const offsetY = parseInt(objectData.getValue(FurnitureRoomBrandingLogic.OFFSETY_KEY));

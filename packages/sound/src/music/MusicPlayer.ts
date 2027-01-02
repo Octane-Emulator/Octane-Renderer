@@ -205,9 +205,10 @@ export class MusicPlayer
         await this.loadSamples(new TraxData(song));
     }
 
+    /** A sample that is missing stays silent: the rest of the song plays. */
     private async loadSamples(song: TraxData): Promise<void>
     {
-        await Promise.all(song.getSampleIds().filter(id => !isTraxRest(id)).map(id => this.getSample(id)));
+        await Promise.allSettled(song.getSampleIds().filter(id => !isTraxRest(id)).map(id => this.getSample(id)));
     }
 
     private async loadSample(sampleId: number): Promise<MusicSample>

@@ -1,4 +1,64 @@
 import { Color, ColorSource, Filter, FilterSystem, GlProgram, RenderSurface, Texture } from 'pixi.js';
+import { filterGpuProgram } from './FilterGpuProgram';
+
+/** The fragment of the GLSL below, for WebGPU. */
+const FRAGMENT_WGSL = `
+struct WiredUniforms {
+    uLineColor:vec3<f32>,
+    uColor:vec3<f32>,
+    uMix:f32,
+    uReplaceLine:f32,
+    uScale:vec3<f32>,
+    uOffset:vec3<f32>,
+    uAlpha:f32,
+    uGlow:vec4<f32>,
+};
+
+@group(1) @binding(0) var<uniform> planeMaskUniforms: WiredUniforms;
+
+fn coverage(coord: vec2<f32>) -> f32 {
+    if(any(coord < gfu.uInputClamp.xy) || any(coord > gfu.uInputClamp.zw)) { return 0.0; }
+
+    return textureSampleLevel(uTexture, uSampler, coord, 0.0).a * planeMaskUniforms.uAlpha;
+}
+
+fn innerGlow(uv: vec2<f32>) -> f32 {
+    var open = 0.0;
+
+    for(var y = -2; y <= 2; y++) {
+        for(var x = -2; x <= 2; x++) {
+            let weight = select(1.0, 0.5, abs(x) == 2) * select(1.0, 0.5, abs(y) == 2);
+
+            open += weight * (1.0 - coverage(uv + vec2<f32>(f32(x), f32(y)) * gfu.uInputSize.zw));
+        }
+    }
+
+    return clamp(open / 16.0 * 4.0, 0.0, 1.0);
+}
+
+@fragment
+fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    let currentColor = textureSample(uTexture, uSampler, uv);
+
+    if(currentColor.a <= 0.0) { return vec4<f32>(0.0); }
+
+    var rgb = currentColor.rgb / currentColor.a;
+
+    if(planeMaskUniforms.uReplaceLine > 0.5 && rgb.r < (4.0 / 255.0) && rgb.g < (2.0 / 255.0)) {
+        rgb = planeMaskUniforms.uLineColor;
+    } else {
+        rgb = mix(rgb, planeMaskUniforms.uColor, planeMaskUniforms.uMix);
+    }
+
+    rgb = clamp(rgb * planeMaskUniforms.uScale + planeMaskUniforms.uOffset, vec3<f32>(0.0), vec3<f32>(1.0));
+
+    if(planeMaskUniforms.uGlow.a > 0.5) { rgb = mix(rgb, planeMaskUniforms.uGlow.rgb, innerGlow(uv)); }
+
+    let alpha = currentColor.a * planeMaskUniforms.uAlpha;
+
+    return vec4<f32>(rgb * alpha, alpha);
+}
+`;
 
 export interface WiredFilterOptions
 {
@@ -143,7 +203,7 @@ export class WiredFilter extends Filter
         });
 
         super({
-            gpuProgram: undefined,
+            gpuProgram: filterGpuProgram('wired-filter', FRAGMENT_WGSL),
             glProgram,
             resources: {
                 planeMaskUniforms: {

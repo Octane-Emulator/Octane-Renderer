@@ -43,21 +43,21 @@ export class SpriteDataContainer implements ISpriteDataContainer
 
     public getDirectionOffsetX(direction: number): number
     {
-        if(direction < this._dx.length) return this._dx[direction];
+        if(direction < this._dx.length) return (this._dx[direction] ?? 0);
 
         return 0;
     }
 
     public getDirectionOffsetY(direction: number): number
     {
-        if(direction < this._dy.length) return this._dy[direction];
+        if(direction < this._dy.length) return (this._dy[direction] ?? 0);
 
         return 0;
     }
 
     public getDirectionOffsetZ(direction: number): number
     {
-        if(direction < this._dz.length) return this._dz[direction];
+        if(direction < this._dz.length) return (this._dz[direction] ?? 0);
 
         return 0;
     }

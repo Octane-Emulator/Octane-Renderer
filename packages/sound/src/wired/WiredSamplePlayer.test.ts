@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MusicAudio, MusicSample, MusicVoice } from '../music/MusicAudio';
-import { WIRED_SAMPLE_MAX_CONCURRENT, WIRED_SAMPLE_REPEAT_MS, WiredSamplePlayer, getWiredSampleUrl, isWiredSampleId } from './WiredSamplePlayer';
+import { WIRED_SAMPLE_MAX_CACHED, WIRED_SAMPLE_MAX_CONCURRENT, WIRED_SAMPLE_REPEAT_MS, WIRED_SAMPLE_RETRY_MS, WiredSamplePlayer, getWiredSampleUrl, isWiredSampleId } from './WiredSamplePlayer';
 
 /** An audio output that loads instantly and counts what it plays; no network. */
 class FakeAudio implements MusicAudio
@@ -10,6 +10,9 @@ class FakeAudio implements MusicAudio
     public stops: number = 0;
     public volume: number = 1;
     public failing: Set<string> = new Set();
+    public unlocked: boolean = true;
+    public unlock: () => Promise<boolean> = () => Promise.resolve(true);
+    public unloads: number = 0;
 
     constructor(private readonly _duration: number = 2)
     {}
@@ -33,7 +36,7 @@ class FakeAudio implements MusicAudio
             },
             schedule: (): MusicVoice => ({ stop: () => undefined }),
             isPlaying: () => false,
-            unload: () => undefined
+            unload: () => void this.unloads++
         };
 
         return Promise.resolve(sample);
@@ -58,16 +61,6 @@ class FakeAudio implements MusicAudio
     public getVolume(): number
     {
         return this.volume;
-    }
-
-    public get unlocked(): boolean
-    {
-        return true;
-    }
-
-    public unlock(): Promise<boolean>
-    {
-        return Promise.resolve(true);
     }
 }
 
@@ -253,5 +246,82 @@ describe('WiredSamplePlayer', () =>
         player.dispose();
 
         expect(player.play(-1, 2)).toBe(false);
+    });
+
+    it('does not let everything asked for before the first click sound at once on that click', async () =>
+    {
+        const audio = new FakeAudio();
+        const player = new WiredSamplePlayer(urlOf, audio);
+        let click: (isHeard: boolean) => void = () => undefined;
+        const clicked = new Promise<boolean>(resolve => (click = resolve));
+
+        audio.unlocked = false;
+        audio.unlock = () => clicked;
+
+        for(let id = 1; id <= 4; id++) player.play(-1, id);
+
+        await settle();
+        expect(audio.plays).toBe(0);
+
+        vi.advanceTimersByTime(20_000);
+        audio.unlocked = true;
+        click(true);
+        await settle();
+        await settle();
+
+        expect(audio.plays).toBe(0);
+        expect(player.activeCount).toBe(0);
+
+        player.play(-1, 1);
+        await settle();
+        expect(audio.plays).toBe(1);
+    });
+
+    it('asks for a sample that is missing once in a while, not every time', async () =>
+    {
+        const audio = new FakeAudio();
+        const player = new WiredSamplePlayer(urlOf, audio);
+
+        audio.failing.add(urlOf(5));
+
+        for(let i = 0; i < 5; i++)
+        {
+            player.play(-1, 5);
+            await settle();
+            await settle();
+            vi.advanceTimersByTime(100);
+        }
+
+        expect(audio.loads).toHaveLength(1);
+
+        vi.advanceTimersByTime(WIRED_SAMPLE_RETRY_MS);
+        player.play(-1, 5);
+        expect(audio.loads).toHaveLength(2);
+    });
+
+    it('keeps the samples used last and frees the others', async () =>
+    {
+        const audio = new FakeAudio();
+        const player = new WiredSamplePlayer(urlOf, audio);
+        const play = async (id: number) =>
+        {
+            player.play(-1, id);
+            await settle();
+            await settle();
+            vi.advanceTimersByTime(3_000);
+        };
+
+        for(let id = 1; id <= WIRED_SAMPLE_MAX_CACHED; id++) await play(id);
+
+        await play(1);
+        await play(200);
+        expect(audio.unloads).toBe(1);
+
+        const loads = audio.loads.length;
+
+        await play(1);
+        expect(audio.loads).toHaveLength(loads);
+        await play(2);
+        expect(audio.loads).toHaveLength(loads + 1);
     });
 });

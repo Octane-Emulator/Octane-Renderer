@@ -7,6 +7,15 @@ export const WIRED_SAMPLE_MAX_CONCURRENT: number = 6;
 /** The same sample asked again within this many ms of its last start is dropped. */
 export const WIRED_SAMPLE_REPEAT_MS: number = 30;
 
+/** A sample the browser only lets sound this many ms after it was asked for comes too late for what it was for. */
+export const WIRED_SAMPLE_MAX_WAIT_MS: number = 1000;
+
+/** A sample that could not be loaded is left alone for this many ms: a WIRED box may ask for it many times a second. */
+export const WIRED_SAMPLE_RETRY_MS: number = 30_000;
+
+/** Decoded samples kept; a sample takes about a megabyte. */
+export const WIRED_SAMPLE_MAX_CACHED: number = 64;
+
 /** Trax sample ids a WIRED box can play: packs 1-72 (1-648), pack 80 (737-745) and pack 81 (746-754). */
 export const isWiredSampleId = (sampleId: number): boolean =>
 {
@@ -43,6 +52,7 @@ export class WiredSamplePlayer
 {
     private _cache: Map<number, MusicSample> = new Map();
     private _loading: Map<number, Promise<MusicSample | null>> = new Map();
+    private _failedAt: Map<number, number> = new Map();
     private _voices: IWiredSampleVoice[] = [];
     private _startedAt: Map<number, number> = new Map();
     private _roomId: number = -1;
@@ -103,7 +113,7 @@ export class WiredSamplePlayer
         this._voices.push(entry);
 
         this.getSample(sampleId)
-            .then(sample => this.start(entry, generation, sample))
+            .then(sample => this.startWhenHeard(entry, generation, sample, now))
             .catch(error => OctaneLogger.error(error));
 
         return true;
@@ -152,6 +162,22 @@ export class WiredSamplePlayer
         return this._volume;
     }
 
+    /**
+     * Before the player's first click a browser holds every sound back, and then lets all of them go at once. A sample
+     * is dropped instead when the output does not run by then.
+     */
+    private async startWhenHeard(entry: IWiredSampleVoice, generation: number, sample: MusicSample | null, askedAt: number): Promise<void>
+    {
+        if(sample && !this._audio.unlocked)
+        {
+            const isHeard = await this._audio.unlock();
+
+            if(!isHeard || ((this._now() - askedAt) > WIRED_SAMPLE_MAX_WAIT_MS)) sample = null;
+        }
+
+        this.start(entry, generation, sample);
+    }
+
     private start(entry: IWiredSampleVoice, generation: number, sample: MusicSample | null): void
     {
         if((generation !== this._generation) || this._disposed) return;
@@ -183,7 +209,18 @@ export class WiredSamplePlayer
     {
         const cached = this._cache.get(sampleId);
 
-        if(cached) return Promise.resolve(cached);
+        if(cached)
+        {
+            // The last one used is the last one to go.
+            this._cache.delete(sampleId);
+            this._cache.set(sampleId, cached);
+
+            return Promise.resolve(cached);
+        }
+
+        const failedAt = this._failedAt.get(sampleId);
+
+        if((failedAt !== undefined) && ((this._now() - failedAt) < WIRED_SAMPLE_RETRY_MS)) return Promise.resolve(null);
 
         const loading = this._loading.get(sampleId);
 
@@ -194,6 +231,19 @@ export class WiredSamplePlayer
         this._loading.set(sampleId, load);
 
         return load;
+    }
+
+    private dropOldSamples(): void
+    {
+        for(const [id, sample] of this._cache)
+        {
+            if(this._cache.size < WIRED_SAMPLE_MAX_CACHED) return;
+
+            if(sample.isPlaying()) continue;
+
+            sample.unload();
+            this._cache.delete(id);
+        }
     }
 
     private async loadSample(sampleId: number): Promise<MusicSample | null>
@@ -213,6 +263,8 @@ export class WiredSamplePlayer
                 return null;
             }
 
+            this._failedAt.delete(sampleId);
+            this.dropOldSamples();
             this._cache.set(sampleId, sample);
 
             return sample;
@@ -220,6 +272,7 @@ export class WiredSamplePlayer
         catch (error)
         {
             OctaneLogger.error('failed to load wired sample ' + sampleId, error);
+            this._failedAt.set(sampleId, this._now());
 
             return null;
         }

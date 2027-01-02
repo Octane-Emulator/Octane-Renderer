@@ -1,6 +1,35 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { BadgeImageManager } from './BadgeImageManager';
+
+describe('BadgeImageManager badges that wait for the part list', () =>
+{
+    it('gives a badge up only once the hotel said what parts it has', async () =>
+    {
+        const scheduleQueueRetry = vi.fn();
+        const manager = Object.assign(Object.create(BadgeImageManager.prototype), {
+            _readyToGenerateGroupBadges: true,
+            _groupBadgesQueue: new Map([ [ 'b999010', 0 ] ]),
+            _requestedBadges: new Set([ 'b999010' ]),
+            _badgePartLoadsInFlight: 0,
+            _partsFromServer: false,
+            loadGroupBadge: () => false,
+            scheduleQueueRetry
+        }) as { _groupBadgesQueue: Map<string, number>; _partsFromServer: boolean; processGroupBadgeQueue: () => Promise<void> };
+
+        for(let run = 0; run < 100; run++) await manager.processGroupBadgeQueue();
+
+        expect(manager._groupBadgesQueue.get('b999010')).toBe(0);
+        expect(scheduleQueueRetry).not.toHaveBeenCalled();
+
+        manager._partsFromServer = true;
+
+        for(let run = 0; run < 100; run++) await manager.processGroupBadgeQueue();
+
+        expect(manager._groupBadgesQueue.size).toBe(0);
+    });
+});
 
 describe('BadgeImageManager badge downloads', () =>
 {

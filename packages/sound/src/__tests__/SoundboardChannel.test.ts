@@ -133,4 +133,51 @@ describe('SoundboardChannel', () =>
         activeChannel.setVolume(0.25);
         expect(active.volume).toBe(0.25);
     });
+
+    it('does not call a pad broken that another pad or a stop cut off while it loaded', async () =>
+    {
+        const loading = () =>
+        {
+            const audio = createAudioStub();
+            let reject: (error: Error) => void = () => undefined;
+
+            audio.play.mockReturnValue(new Promise((_resolve, fail) => (reject = fail)));
+            audio.pause.mockImplementation(() => reject(new DOMException('interrupted', 'AbortError')));
+
+            return audio;
+        };
+        const channel = new SoundboardChannel(vi.fn().mockReturnValueOnce(loading()).mockReturnValueOnce(loading()) as any);
+        const first = channel.play('/sounds/first.mp3', 0.8, { group: 'bells' });
+        const second = channel.play('/sounds/second.mp3', 0.8, { group: 'bells' });
+
+        await expect(first).resolves.toBe(true);
+
+        channel.stop();
+        await expect(second).resolves.toBe(true);
+    });
+
+    it('still calls a pad broken whose file is missing', async () =>
+    {
+        const audio = { ...createAudioStub(), onerror: null as (() => void) | null };
+
+        audio.play = vi.fn(async () =>
+        {
+            audio.onerror?.();
+            throw new Error('404');
+        });
+
+        await expect(new SoundboardChannel(() => audio as unknown as HTMLAudioElement).play('/sounds/missing.mp3', 0.8)).resolves.toBe(false);
+    });
+
+    it('mutes a pad at volume 0, which an iPhone listens to', async () =>
+    {
+        const audio = createAudioStub() as AudioStub & { muted?: boolean };
+        const channel = new SoundboardChannel(() => audio as unknown as HTMLAudioElement);
+
+        await channel.play('/sounds/pad.mp3', 0);
+        expect(audio.muted).toBe(true);
+
+        channel.setVolume(0.5);
+        expect(audio.muted).toBe(false);
+    });
 });

@@ -129,6 +129,15 @@ export class RoomRenderScene
         return visualization.getSpriteList();
     }
 
+    /**
+     * The parts of a figure come without an alpha: they are as visible as the sprite on the canvas that shows them (wired
+     * can make an avatar see-through or hide it). A part with an alpha of its own, such as the shadow, has that in it.
+     */
+    private static takeAlpha(part: RoomObjectSpriteData, shown: RoomObjectSpriteData): void
+    {
+        if((part.alpha === undefined) && (shown.alpha !== undefined)) part.alpha = shown.alpha;
+    }
+
     private addMannequinSprites(sprites: RoomObjectSpriteData[]): RoomObjectSpriteData[]
     {
         const result: RoomObjectSpriteData[] = [];
@@ -147,6 +156,7 @@ export class RoomRenderScene
                         part.x = toInt(part.x + sprite.x + (sprite.width / 2) + MANNEQUIN_MAGIC_X_OFFSET);
                         part.y = toInt(part.y + sprite.y + sprite.height + MANNEQUIN_MAGIC_Y_OFFSET);
                         part.z = ((part.z ?? NaN) + (sprite.z ?? NaN));
+                        RoomRenderScene.takeAlpha(part, sprite);
 
                         result.push(part);
                     }
@@ -183,11 +193,13 @@ export class RoomRenderScene
 
             let z = 0;
             let y = 0;
+            let shown: RoomObjectSpriteData | null = null;
 
             for(const sprite of canvasSprites)
             {
                 if(sprite.name === ('avatar_' + unit.id))
                 {
+                    shown = sprite;
                     z = (sprite.z ?? NaN);
                     y = toInt((sprite.y + sprite.height) - (canvas.geometry.scale / 4));
                     break;
@@ -205,6 +217,8 @@ export class RoomRenderScene
                 part.x = toInt(part.x + (location.x - toInt(canvas.screenOffsetX)));
                 part.y = toInt(part.y + y);
                 part.z = ((part.z ?? NaN) + z);
+
+                if(shown) RoomRenderScene.takeAlpha(part, shown);
 
                 if(part.name && ((part.name.indexOf('h_std_fx29_') === 0) || (part.name.indexOf('h_std_fx185_') === 0))) part.y += AVATAR_WATER_EFFECT_MAGIC_Y_OFFSET;
 
@@ -239,6 +253,9 @@ export class RoomRenderScene
             if(!sprite.name || !sprite.name.length) continue;
 
             if(sprite.name.indexOf('tile_cursor_') === 0) continue;
+
+            // Nobody sees it. Its alpha of 0 was left out below, so the server drew hidden furni in full.
+            if(sprite.alpha === 0) continue;
 
             if(!RoomRenderScene.isSpriteInViewPort(sprite, rect, canvas)) continue;
 

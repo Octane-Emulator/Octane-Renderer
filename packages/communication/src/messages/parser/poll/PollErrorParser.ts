@@ -4,7 +4,7 @@ export class PollErrorParser implements IMessageParser
 {
     flush(): boolean
     {
-        throw new Error('PollErrorParser cannot be flushed');
+        return true;
     }
 
     parse(wrapper: IMessageDataWrapper): boolean

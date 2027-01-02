@@ -1514,9 +1514,10 @@ export class RoomObjectEventHandler implements IRoomCanvasMouseListener, IRoomOb
         let sizeX = roomObject.model.getValue<number>(RoomObjectVariable.FURNITURE_SIZE_X);
         let sizeY = roomObject.model.getValue<number>(RoomObjectVariable.FURNITURE_SIZE_Y);
 
-        if(sizeX < 1) sizeX = 1;
+        // Units (bots, plants) have no furniture size: undefined counts as 1 too.
+        if(!(sizeX >= 1)) sizeX = 1;
 
-        if(sizeY < 1) sizeY = 1;
+        if(!(sizeY >= 1)) sizeY = 1;
 
         const baseX = currentLocation.x;
         const baseY = currentLocation.y;

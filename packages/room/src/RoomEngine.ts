@@ -1,4 +1,4 @@
-import { ICinematicCameraPermissions, IFurnitureStackingHeightMap, IGetImageListener, IImageResult, ILegacyWallGeometry, IObjectData, IPetColorResult, IPlaneDrawingData, IPetCustomPart, IRoomAreaSelectionManager, IRoomContentListener, IRoomContentLoader, IRoomCreator, IRoomEngine, IRoomEngineServices, IRoomGeometry, IRoomInstance, IRoomManager, IRoomManagerListener, IRoomObject, IRoomObjectController, IRoomObjectLight, IRoomObjectModel, IRoomObjectVariableFxEntry, IRoomObjectVisualization, IRoomRenderer, IRoomRenderingCanvas, IRoomSessionManager, ISelectedRoomObjectData, ISessionDataManager, ITileObjectMap, IUpdateReceiver, IVector3D, LegacyDataType, MouseEventType, ObjectDataFactory, PetFigureData, RoomControllerLevel, RoomObjectCategory, RoomObjectOperationType, RoomObjectUserType, RoomObjectVariable, ToolbarIconEnum } from '@octane/api';
+import { ICinematicCameraPermissions, IFurnitureStackingHeightMap, IGetImageListener, IImageResult, ILegacyWallGeometry, IObjectData, IPetColorResult, IPlaneDrawingData, IPetCustomPart, IRoomAreaSelectionManager, IRoomCaptureOptions, IRoomContentListener, IRoomContentLoader, IRoomCreator, IRoomEngine, IRoomEngineServices, IRoomGeometry, IRoomInstance, IRoomManager, IRoomManagerListener, IRoomObject, IRoomObjectController, IRoomObjectLight, IRoomObjectModel, IRoomObjectSprite, IRoomObjectVariableFxEntry, IRoomObjectVisualization, IRoomRenderer, IRoomRenderingCanvas, IRoomSessionManager, ISelectedRoomObjectData, ISessionDataManager, ITileObjectMap, IUpdateReceiver, IVector3D, LegacyDataType, MouseEventType, ObjectDataFactory, PetFigureData, RoomControllerLevel, RoomObjectCategory, RoomObjectOperationType, RoomObjectUserType, RoomObjectVariable, ToolbarIconEnum } from '@octane/api';
 import { GetCommunication, RenderRoomMessageComposer, RenderRoomThumbnailMessageComposer, RoomUnitLookComposer } from '@octane/communication';
 import { GetAssetManager } from '@octane/assets';
 import { GetAvatarRenderManager } from '@octane/avatar';
@@ -3954,7 +3954,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
 
     public getFurnitureWallImage(typeId: number, direction: IVector3D, scale: number, listener: IGetImageListener | null, bgColor: number = 0, extras: string | null = null, state: number = -1, frameCount: number = -1): IImageResult | null
     {
-        const type = this._roomContentLoader.getFurnitureWallNameForTypeId(typeId);
+        const type = this._roomContentLoader.getFurnitureWallNameForTypeId(typeId, extras);
         const color = this._roomContentLoader.getFurnitureWallColorIndex(typeId).toString();
 
         if((scale === 1) && listener)
@@ -4542,7 +4542,7 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         if(tileObjectMap) tileObjectMap.populate(this.getRoomObjects(roomId, RoomObjectCategory.FLOOR));
     }
 
-    public createTextureFromRoom(roomId: number, canvasId: number = -1, bounds: Rectangle | null = null): Texture | null
+    public createTextureFromRoom(roomId: number, canvasId: number = -1, bounds: Rectangle | null = null, options: IRoomCaptureOptions | null = null): Texture | null
     {
         // The capture reads the avatars' atlas cells, so cells still waiting are drawn first.
         GetAvatarRenderManager().flushCompositions();
@@ -4572,10 +4572,34 @@ export class RoomEngine implements IRoomEngine, IRoomCreator, IRoomEngineService
         }
         else
         {
-            texture = canvas.getDisplayAsTexture();
+            texture = canvas.getDisplayAsTexture((options ? this.getCaptureFilter(options) : null), !!options?.viewOnly);
         }
 
         return texture;
+    }
+
+    private getCaptureFilter(options: IRoomCaptureOptions): (object: IRoomObject | null, sprite: IRoomObjectSprite) => boolean
+    {
+        const { layer = null, hideOwnUser = false, hideShadows = false, ownUserRoomId = -1 } = options;
+
+        return (object, sprite) =>
+        {
+            const type = object?.type ?? '';
+
+            if((type === RoomEngine.CURSOR_OBJECT_TYPE) || (type === RoomEngine.ARROW_OBJECT_TYPE)) return false;
+
+            // Pets count as furniture here, as in the original client.
+            const isAvatar = (RoomObjectUserType.getRealType(type) === RoomObjectUserType.USER);
+            const isOwnUser = (isAvatar && (object?.id === ownUserRoomId));
+
+            if(hideShadows && (object?.visualization instanceof AvatarVisualization) && object.visualization.isShadowSprite(sprite)) return false;
+
+            if(layer === 'me') return isOwnUser;
+
+            if(hideOwnUser && isOwnUser) return false;
+
+            return (isAvatar ? (layer !== 'noavatars') : (layer !== 'avatars'));
+        };
     }
 
     /**

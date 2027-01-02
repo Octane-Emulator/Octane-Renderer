@@ -103,12 +103,30 @@ const createWebGLRenderer = async (options: Partial<AutoDetectOptions>): Promise
     }
 };
 
+/**
+ * Pixi's own detection only asks whether a kind of renderer is there, so one that is there and still fails to start ends
+ * it. The other kinds are tried then, as AIR does.
+ */
+const detectRenderer = async (options: Partial<AutoDetectOptions>): Promise<Renderer> =>
+{
+    try
+    {
+        return await autoDetectRenderer(options);
+    }
+    catch (error)
+    {
+        if((options.preference !== 'webgl') && (options.preference !== 'webgpu')) throw error;
+
+        return await autoDetectRenderer({ ...options, preference: [ ((options.preference === 'webgl') ? 'webgpu' : 'webgl'), 'canvas' ] });
+    }
+};
+
 export const PrepareRenderer = async (options: Partial<AutoDetectOptions>): Promise<Renderer | null> =>
 {
     // Any other preference, or a WebGL that fails to start, goes through Pixi's own detection and fallbacks.
     const direct = ((options.preference === 'webgl') && (typeof document !== 'undefined')) ? await createWebGLRenderer(options) : null;
 
-    renderer = direct ?? await autoDetectRenderer(options);
+    renderer = direct ?? await detectRenderer(options);
 
     renderer.events?.destroy();
 

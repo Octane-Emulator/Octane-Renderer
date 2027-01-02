@@ -84,4 +84,20 @@ describe('RoomObjectEventHandler shift-click', () =>
         expect(handler.isValidLocation(bot, { x: 135 }, map)).toBe(true);
         expect(sizes).toEqual([ [ 1, 1 ] ]);
     });
+
+    it('lets a unit without a furniture size move to another free tile', () =>
+    {
+        const handler = Object.create(RoomObjectEventHandler.prototype) as unknown as { validateFurnitureLocation: (...args: unknown[]) => { x: number; y: number } | null };
+        const bot = {
+            model: { getValue: (): undefined => undefined },
+            getDirection: () => ({ x: 90 })
+        };
+        const map = {
+            validateLocation: vi.fn((_x: number, _y: number, sizeX: number, sizeY: number) => (sizeX === 1) && (sizeY === 1)),
+            getTileHeight: () => 0
+        };
+
+        expect(handler.validateFurnitureLocation(bot, { x: 6, y: 7, z: 0 }, { x: 4, y: 5, z: 0 }, { x: 90 }, map)).toMatchObject({ x: 6, y: 7 });
+        expect(map.validateLocation).toHaveBeenCalledWith(6, 7, 1, 1, 4, 5, 1, 1, false);
+    });
 });

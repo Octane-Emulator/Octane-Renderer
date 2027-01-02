@@ -16,3 +16,5 @@ export * from './wordfilter';
 export * from './FirstLoginSetupChooseComposer';
 export * from './BuyNameChangeComposer';
 export * from './GetNameChangeOfferComposer';
+export * from './GetReservedNamesComposer';
+export * from './ReleaseReservedNameComposer';

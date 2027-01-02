@@ -350,19 +350,17 @@ export class ExtendedSprite extends Sprite
 
         if(!hitMap) return false;
 
-        let dx = (point.x + texture.frame.x);
-        let dy = (point.y + texture.frame.y);
+        const trim = texture.trim;
+        const x = Math.round(point.x - (trim ? trim.x : 0));
+        const y = Math.round(point.y - (trim ? trim.y : 0));
 
-        if(texture.trim)
-        {
-            dx -= texture.trim.x;
-            dy -= texture.trim.y;
-        }
+        // The border a packed sprite was trimmed of is see-through; reading on there hit the sprites next to it in the sheet.
+        if((x < 0) || (y < 0) || (x >= (trim ? trim.width : texture.orig.width)) || (y >= (trim ? trim.height : texture.orig.height))) return false;
 
-        dx = (Math.round(dx) * textureSource.resolution);
-        dy = (Math.round(dy) * textureSource.resolution);
+        const dx = (Math.round(x + texture.frame.x) * textureSource.resolution);
+        const dy = (Math.round(y + texture.frame.y) * textureSource.resolution);
 
-        const index = (dx + dy * textureSource.width) * 4;
+        const index = (dx + dy * textureSource.pixelWidth) * 4;
 
         return (hitMap[index + 3] >= this.alphaTolerance);
     }

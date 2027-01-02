@@ -265,8 +265,9 @@ export class RoomMessageHandler
         this._catchUp = null;
 
         const roomId = this._currentRoomId;
+        // Negative ids are placed by the client itself, and units count from 0.
         const missing = (category: number, named: Set<number>) =>
-            roomEngine.getRoomObjects(roomId, category).map(object => object.id).filter(id => (id > 0) && !named.has(id));
+            roomEngine.getRoomObjects(roomId, category).map(object => object.id).filter(id => ((id > 0) || ((id === 0) && (category === RoomObjectCategory.UNIT))) && !named.has(id));
 
         for(const id of missing(RoomObjectCategory.FLOOR, catchUp.floorItems)) roomEngine.removeRoomObjectFloor(roomId, id);
         for(const id of missing(RoomObjectCategory.WALL, catchUp.wallItems)) roomEngine.removeRoomObjectWall(roomId, id);
@@ -838,7 +839,8 @@ export class RoomMessageHandler
 
         if(!roomEngine) return null;
 
-        if(!movement || !movement.anchorId) return null;
+        // Unit 0 is the first one in the room, so only the anchor type says whether there is an anchor.
+        if(!movement) return null;
 
         switch(movement.anchorType)
         {

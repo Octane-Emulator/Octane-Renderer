@@ -122,6 +122,40 @@ describe('RoomRenderScene (AIR camera scene)', () =>
         expect(JSON.parse(new RoomRenderScene(makeEngine(parts)).getFurniData(rect, canvas, 5))).toEqual([]);
     });
 
+    it('leaves out what is hidden and shows a see-through figure see-through', () =>
+    {
+        const figure = (alpha: number) =>
+        {
+            const parts = [ ...bodyPart(), spriteData({ name: 'h_std_sd_1_0_0', x: 0, y: 0, z: 1, width: 10, height: 10, alpha: Math.trunc(50 * (alpha / 255)) }) ];
+            const canvas = makeCanvas([
+                spriteData({ objectId: 3, name: 'chair_64_a_2_0', x: 300, y: 220, z: 50, width: 40, height: 60, alpha }),
+                spriteData({ objectId: 5, name: 'avatar_5', x: 370, y: 190, z: 40, width: 64, height: 110, alpha })
+            ]);
+            const sprites = JSON.parse(new RoomRenderScene(makeEngine(parts)).getFurniData(new Rectangle(0, 0, 800, 600), canvas)) as { name: string, alpha?: number }[];
+
+            return Object.fromEntries(sprites.map(sprite => [ sprite.name, (sprite.alpha ?? 255) ]));
+        };
+
+        expect(figure(255)).toEqual({ chair_64_a_2_0: 255, avatar_5: 255, h_std_bd_1_2_0: 255, h_std_sd_1_0_0: 50 });
+        expect(figure(102)).toEqual({ chair_64_a_2_0: 102, avatar_5: 102, h_std_bd_1_2_0: 102, h_std_sd_1_0_0: 20 });
+        // An alpha of 0 was left out, and the server draws what has none in full.
+        expect(figure(0)).toEqual({});
+    });
+
+    it('hides the figure on a hidden mannequin', () =>
+    {
+        const scene = (alpha: number) =>
+        {
+            const engine = { ...makeEngine([]), getRoomObject: () => ({ visualization: { getSpriteList: () => bodyPart() } }) as unknown as IRoomObject };
+            const canvas = makeCanvas([ spriteData({ objectId: 3, objectType: 'boutique_mannequin1', name: 'mannequin_3', x: 300, y: 220, z: 50, width: 40, height: 60, alpha }) ]);
+
+            return (JSON.parse(new RoomRenderScene(engine).getFurniData(new Rectangle(0, 0, 800, 600), canvas)) as { name: string }[]).map(sprite => sprite.name);
+        };
+
+        expect(scene(255)).toEqual([ 'h_std_bd_1_2_0' ]);
+        expect(scene(0)).toEqual([]);
+    });
+
     it('names the 31st external image "box" and resolves the image library and badge URLs', () =>
     {
         const sprites = [

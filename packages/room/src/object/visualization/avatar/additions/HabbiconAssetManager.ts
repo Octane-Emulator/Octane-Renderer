@@ -68,6 +68,7 @@ export class HabbiconAssetManager
     private _textureUsers = new Map<Texture, number>();
     private _evictedInUse = new Set<Texture>();
     private _animationLoading = new Map<number, Promise<void>>();
+    private _animationRetryAt = new Map<number, number>();
     private _spritesheet: HTMLImageElement | null = null;
     private _collectionSpritesheet: HTMLImageElement | null = null;
 
@@ -131,9 +132,16 @@ export class HabbiconAssetManager
 
         if(!definition) return null;
 
-        if(definition.animated && !this._animationLoading.has(habbiconId))
+        if(definition.animated && !this._animationLoading.has(habbiconId) && (Date.now() >= (this._animationRetryAt.get(habbiconId) ?? 0)))
         {
-            this._animationLoading.set(habbiconId, this.loadAnimation(habbiconId, definition));
+            this._animationLoading.set(habbiconId, this.loadAnimation(habbiconId, definition).then(() =>
+            {
+                if(this._runtimeAssets.get(habbiconId)?.animated) return;
+
+                // Keep the preview after a failed load, and try again after a pause instead of on every frame.
+                this._animationLoading.delete(habbiconId);
+                this._animationRetryAt.set(habbiconId, Date.now() + HabbiconAssetManager.RETRY_DELAY_MS);
+            }));
         }
 
         const fallback = this.buildFallbackRuntimeAsset(definition);
@@ -378,7 +386,8 @@ export class HabbiconAssetManager
                 this.loadImage(`${ baseUrl }collection_icons_spritesheet.png`).catch(() => null)
             ]);
 
-            return true;
+            // loadImage answers null for a failed download; without the sheet no habbicon can be drawn, so try again later.
+            return !!this._spritesheet;
         }
         catch
         {
@@ -434,7 +443,7 @@ export class HabbiconAssetManager
         }
         catch
         {
-            // Keep the preview after a failed animation load instead of retrying every frame.
+            // getRuntimeAsset tries again after a pause.
         }
     }
 

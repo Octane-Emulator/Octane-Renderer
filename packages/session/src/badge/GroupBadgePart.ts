@@ -40,6 +40,22 @@ export class GroupBadgePart
         return (type === GroupBadgePart.BASE ? type : key >= 100 ? GroupBadgePart.SYMBOL_ALT : GroupBadgePart.SYMBOL) + (shown < 10 ? '0' : '') + shown + (color < 10 ? '0' : '') + color + position;
     }
 
+    /**
+     * The parts a badge code is made of. A part has three digits for what it is, two for its colour and one for its place;
+     * older codes have two for what it is, and may leave the place out (`b0503X` is base 5 in colour 3).
+     */
+    public static fromCode(badgeCode: string): GroupBadgePart[]
+    {
+        return [ ...badgeCode.matchAll(/([bst])([0-9]{4,6})/g) ].map(([ , type, digits ]) =>
+        {
+            const keyLength = (digits.length < 6) ? 2 : 3;
+            const key = parseInt(digits.slice(0, keyLength));
+            const position = digits.slice(keyLength + 2);
+
+            return new GroupBadgePart(type, ((type === GroupBadgePart.SYMBOL_ALT) ? (key + 100) : key), parseInt(digits.slice(keyLength, keyLength + 2)), (position ? parseInt(position) : 0));
+        });
+    }
+
     public calculatePosition(asset: Texture): Point
     {
         const gridPos = this.calculateGridPos(this.position);

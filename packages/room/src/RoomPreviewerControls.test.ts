@@ -1,5 +1,5 @@
 import { AvatarAction, RoomObjectCategory, RoomObjectVariable } from '@octane/api';
-import { Point, Rectangle } from 'pixi.js';
+import { Container, Point, Rectangle } from 'pixi.js';
 import { describe, expect, it, vi } from 'vitest';
 import { RoomPreviewer } from './RoomPreviewer';
 
@@ -346,5 +346,37 @@ describe('RoomPreviewer catalog controls', () =>
         previewer.zoomIn();
         expect(internals._currentPreviewNeedsZoomOut).toBe(false);
         expect(roomEngine.setRoomInstanceRenderingCanvasScale).toHaveBeenLastCalledWith(77, RoomPreviewer.PREVIEW_CANVAS_ID, 1);
+    });
+});
+
+describe('RoomPreviewer background', () =>
+{
+    it('follows a resize, is added once to a canvas and moves to a new one', () =>
+    {
+        const { previewer, roomEngine } = makePreviewer();
+        let canvas = new Container();
+
+        Object.assign(roomEngine, {
+            getRoomInstanceDisplay: () => canvas,
+            getRoomInstanceGeometry: (): null => null,
+            setRoomInstanceRenderingCanvasMask: vi.fn(),
+            initializeRoomInstanceRenderingCanvas: vi.fn()
+        });
+        Object.assign(previewer, { _backgroundColor: 0x112233, _backgroundSprite: null });
+        Object.defineProperty(previewer, 'isRoomEngineReady', { value: true });
+
+        previewer.getRoomCanvas(100, 50);
+        previewer.modifyRoomCanvas(300, 200);
+
+        expect(canvas.children).toHaveLength(1);
+        expect(canvas.children[0].width).toBe(300);
+        expect(canvas.children[0].height).toBe(200);
+
+        previewer.getRoomCanvas(120, 60);
+        expect(canvas.children).toHaveLength(1);
+
+        canvas = new Container();
+        previewer.getRoomCanvas(120, 60);
+        expect(canvas.children).toHaveLength(1);
     });
 });

@@ -1,6 +1,6 @@
 import { Container, PointData, Texture } from 'pixi.js';
 import { IRoomGeometry } from '../IRoomGeometry';
-import { IRoomObject } from '../object';
+import { IRoomObject, IRoomObjectSprite } from '../object';
 import { RoomObjectSpriteData } from '../RoomObjectSpriteData';
 import { ISortableSprite } from '../object';
 import { IRoomCanvasMouseListener } from './IRoomCanvasMouseListener';
@@ -33,7 +33,8 @@ export interface IRoomRenderingCanvas
     /** Every room object with a sprite under the point (screen pixels, as handleMouseEvent), front-most first. */
     getRoomObjectsAt(x: number, y: number): IRoomObject[];
     getSortableSpriteList(): RoomObjectSpriteData[];
-    getDisplayAsTexture(): Texture | null;
+    /** The whole room unzoomed, or the part on screen. Without `isShown` for a sprite it is left out, but still counts for the size. */
+    getDisplayAsTexture(isShown?: ((object: IRoomObject | null, sprite: IRoomObjectSprite) => boolean) | null, viewOnly?: boolean): Texture | null;
     moveLeft(): void;
     moveRight(): void;
     moveUp(): void;

@@ -33,3 +33,4 @@ export * from './wordfilter';
 export * from './FirstLoginSetupEvent';
 export * from './NameChangeBoughtEvent';
 export * from './NameChangeOfferEvent';
+export * from './ReservedNamesEvent';

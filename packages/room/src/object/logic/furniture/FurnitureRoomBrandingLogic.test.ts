@@ -103,3 +103,34 @@ describe('FurnitureRoomBrandingLogic.secureImageUrl', () =>
         expect(FurnitureRoomBrandingLogic.secureImageUrl('https://proxy.example/?u=http://x/a.png', 'https:')).toBe('https://proxy.example/?u=http://x/a.png');
     });
 });
+
+describe('FurnitureRoomBrandingLogic click link', () =>
+{
+    it('follows the saved link, and is gone once the owner empties it', () =>
+    {
+        const values = new Map<string, unknown>();
+        const logic = new FurnitureRoomBrandingLogic();
+        const internals = logic as unknown as { _object: unknown; processAdDataUpdateMessage: (message: object) => void };
+
+        internals._object = {
+            getState: () => 0,
+            setState: vi.fn(),
+            model: {
+                getValue: (key: string) => values.get(key),
+                setValue: (key: string, value: unknown) => values.set(key, value)
+            }
+        };
+
+        const save = (clickUrl: string) =>
+        {
+            values.set(RoomObjectVariable.FURNITURE_DATA, { clickUrl });
+            internals.processAdDataUpdateMessage({});
+
+            return values.get(RoomObjectVariable.FURNITURE_BRANDING_URL);
+        };
+
+        expect(save('https://a.example')).toBe('https://a.example');
+        expect(save('https://b.example')).toBe('https://b.example');
+        expect(save('')).toBe('');
+    });
+});

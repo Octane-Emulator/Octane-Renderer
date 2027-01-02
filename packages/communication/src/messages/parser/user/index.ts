@@ -36,3 +36,4 @@ export * from './wordfilter';
 export * from './FirstLoginSetupParser';
 export * from './NameChangeBoughtParser';
 export * from './NameChangeOfferParser';
+export * from './ReservedNamesParser';

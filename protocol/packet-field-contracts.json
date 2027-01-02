@@ -32057,6 +32057,46 @@
       "symbol": "WIRED_FURNI_HIGHLIGHT",
       "path": "packages/communication/src/messages/parser/roomevents/WiredVisualEffectsParsers.ts",
       "reason": "Header is registered only by the Octane Renderer packet registry"
+    },
+    {
+      "direction": "client_to_server",
+      "side": "typescript",
+      "header": 10328,
+      "symbol": "GET_RESERVED_NAMES",
+      "path": "packages/communication/src/messages/outgoing/user/GetReservedNamesComposer.ts",
+      "reason": "Header is registered only by the Octane Renderer packet registry"
+    },
+    {
+      "direction": "client_to_server",
+      "side": "typescript",
+      "header": 10330,
+      "symbol": "RELEASE_RESERVED_NAME",
+      "path": "packages/communication/src/messages/outgoing/user/ReleaseReservedNameComposer.ts",
+      "reason": "Header is registered only by the Octane Renderer packet registry"
+    },
+    {
+      "direction": "server_to_client",
+      "side": "typescript",
+      "header": 10329,
+      "symbol": "RESERVED_NAMES",
+      "path": "packages/communication/src/messages/parser/user/ReservedNamesParser.ts",
+      "reason": "Header is registered only by the Octane Renderer packet registry"
+    },
+    {
+      "direction": "client_to_server",
+      "side": "typescript",
+      "header": 10332,
+      "symbol": "PLAY_PICNIC_SHOW",
+      "path": "packages/communication/src/messages/outgoing/room/PlayPicnicShowComposer.ts",
+      "reason": "Header is registered only by the Octane Renderer packet registry"
+    },
+    {
+      "direction": "server_to_client",
+      "side": "typescript",
+      "header": 10331,
+      "symbol": "PICNIC_SHOW",
+      "path": "packages/communication/src/messages/parser/room/PicnicShowParser.ts",
+      "reason": "Header is registered only by the Octane Renderer packet registry"
     }
   ],
   "exemptions": [

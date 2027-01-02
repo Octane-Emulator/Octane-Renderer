@@ -1,4 +1,30 @@
 import { BufferImageSource, Filter, FilterSystem, GlProgram, RenderSurface, Texture } from 'pixi.js';
+import { filterGpuProgram } from './FilterGpuProgram';
+
+/** The fragment of the GLSL below, for WebGPU. */
+const FRAGMENT_WGSL = `
+struct PaletteMapUniforms {
+    uChannel:i32,
+};
+
+@group(1) @binding(0) var<uniform> paletteMapUniforms: PaletteMapUniforms;
+@group(1) @binding(1) var uLutTexture: texture_2d<f32>;
+
+@fragment
+fn mainFragment(@location(0) uv: vec2<f32>) -> @location(0) vec4<f32> {
+    let currentColor = textureSample(uTexture, uSampler, uv);
+    let channel = paletteMapUniforms.uChannel;
+
+    if(currentColor.a <= 0.0 || channel < 0 || channel > 3) { return currentColor; }
+
+    // The place in a table of 256, whatever its length, as the nearest sample of the GLSL finds it.
+    let place = (currentColor[channel] * 255.0 + 0.5) / 256.0;
+    let count = i32(textureDimensions(uLutTexture).x);
+    let index = clamp(i32(floor(place * f32(count))), 0, count - 1);
+
+    return vec4<f32>(textureLoad(uLutTexture, vec2<i32>(index, 0), 0).rgb, currentColor.a);
+}
+`;
 
 export interface PaletteMapFilterOptions
 {
@@ -95,12 +121,14 @@ export class PaletteMapFilter extends Filter
             source: new BufferImageSource({
                 resource: Uint8Array.from(lookUpTable),
                 width: lookUpTable.length / 4,
-                height: 1
+                height: 1,
+                // The bytes are red first; the default order only happens to be ignored in WebGL.
+                format: 'rgba8unorm'
             })
         });
 
         super({
-            gpuProgram: undefined,
+            gpuProgram: filterGpuProgram('palette-map-filter', FRAGMENT_WGSL),
             glProgram,
             resources: {
                 paletteMapUniforms: {
